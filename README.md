@@ -3,7 +3,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23110502-blue.svg)](https://doi.org/10.5281/zenodo.23110502)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23110501-blue.svg)](https://doi.org/10.5281/zenodo.23110501)
 
 Official PyTorch implementation and empirical replication package for the research paper:  
 **"High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks"** (*Scientific Reports*, Springer Nature).
@@ -100,13 +100,15 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 │   ├── representation.py  # Fisher ratio, Sw/Sb scatter, linear probe
 │   └── complexity.py      # FLOPs, MACs, parameter counting, and latency
 ├── experiments/           # Benchmark and simulation experiments
-│   ├── toy_dynamics_rev3.py # Toy systems of Table 4 and Figures 1 & 8 (Revision 3 protocol)
+│   ├── toy_dynamics_rev3.py # Toy systems of Table 4 and Figure 1 (Revision 3 protocol)
 │   ├── toy_dynamics.py    # Earlier analytical version, kept for reference
 │   └── geometric_advantage_benchmark.py # Representation margin benchmarking
 ├── scripts/               # Aggregation, measurement, figure and statistics scripts
 │   ├── build_canonical_truth.py            # Builds results/canonical_truth.json from all runs
 │   ├── regenerate_all_figures_rev3.py      # Figures from canonical_truth.json (Revision 3)
 │   ├── measure_all_complexities.py         # Params, MACs, latency (Tables 5 & 11)
+│   ├── remeasure_no_diag.py                # Idle-GPU latency without .item() syncs + QR share
+│   ├── gate_exceedance_rev3.py             # Per-layer Pr(beta>1), Pr(beta>2) (Sections 6.3.2 & 6.4.4)
 │   ├── measure_baseline_complexity.py      # Earlier single-model profiler
 │   ├── measure_qr_conditioning.py          # kappa_2 of the basis generator (Section 6.6)
 │   ├── compute_linear_probe.py             # Linear probe and Fisher ratio (Table 10)
@@ -317,7 +319,16 @@ Profile parameter counts, MACs, peak GPU memory, and inference latency:
 ```bash
 python scripts/measure_all_complexities.py
 ```
-The values reported in the paper were measured on an idle GPU: `results/complexity_idle_gpu.json`.
+The values reported in the paper were measured on an idle GPU with per-forward diagnostic host synchronizations (`.item()`) disabled via `HRGDeltaLayer(..., enable_diagnostics=False)`: `results/complexity_final_no_diag.json` (and `results/qr_share_no_diag.json` for QR kernel device-time shares). To reproduce these timings and profiler shares in separate processes:
+```bash
+python scripts/remeasure_no_diag.py time
+python scripts/remeasure_no_diag.py profile
+```
+Per-layer gate exceedance statistics for $\beta \in [0,2]$ and $\beta \in [0,3]$ (Sections 6.3.2 and 6.4.4):
+```bash
+python scripts/gate_exceedance_rev3.py
+```
+`results/complexity_idle_gpu.json` retains the earlier idle-GPU measurement with per-forward diagnostic syncs enabled.
 
 ### MNIST (Table 5)
 Trains the nine models of the MNIST column (5 seeds, 20 epochs) and aggregates them into `results/mnist_summary.json`:
@@ -350,7 +361,9 @@ To enable verification without re-training all models across 5 seeds, the `resul
 
 - **`canonical_truth.json`**, **`canonical_summary.csv`**: all CIFAR-10 runs, per seed and aggregated (accuracy, parameters, spectral proxy, gate statistics), with paired tests.
 - **`representation_diagnostics_per_seed.csv`**, **`representation_diagnostics_statistics.csv`**, **`representation_paired_comparisons.csv`**, **`hrg_vs_parameter_matched_per_seed.csv`**: $S_w$, $S_b$, Fisher ratios and linear probe scores (Table 10).
-- **`complexity_idle_gpu.json`**, **`complexity_canonical.json/.csv`**: parameters, MACs and latencies (Tables 5 & 11).
+- **`complexity_final_no_diag.json`**, **`complexity_no_diag.json`**, **`complexity_no_diag_rerun.json`**, **`qr_share_no_diag.json`**: idle-GPU parameters, MACs, training-step times, peak memory, latencies without per-forward `.item()` syncs, and QR kernel shares (Tables 5 & 11, Appendix A.2).
+- **`complexity_idle_gpu.json`**, **`complexity_canonical.json/.csv`**: earlier complexity logs kept for reference.
+- **`gate_exceedance_rev3.json`**: per-layer $\Pr(\beta>1)$, $\Pr(\beta>2)$, and min/max gate values for $\beta\in[0,2]$ and $\beta\in[0,3]$ (Sections 6.3.2 & 6.4.4).
 - **`mnist_summary.json/.csv`**: MNIST column of Table 5.
 - **`qr_conditioning.json`**: QR conditioning (Section 6.6).
 - `outputs/toy_dynamics_rev3/toy_summary_rev3.json`: toy systems (Table 4).
@@ -368,7 +381,7 @@ If you find this code or our methodology useful in your research, please cite:
   journal={Scientific Reports},
   publisher={Springer Nature},
   year={2026},
-  doi={10.5281/zenodo.23110502},
+  doi={10.5281/zenodo.23110501},
   url={https://github.com/ammarladjailia/High-Rank-Grouped-Delta-Operators}
 }
 ```

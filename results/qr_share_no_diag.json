@@ -1,0 +1,22 @@
+{
+ "cifar10_ddl": {
+  "qr_share_b1_pct": 11.7,
+  "qr_share_b128_pct": 24.3
+ },
+ "cifar10_rank_1": {
+  "qr_share_b1_pct": 21.1,
+  "qr_share_b128_pct": 35.5
+ },
+ "cifar10_beta_02": {
+  "qr_share_b1_pct": 26.2,
+  "qr_share_b128_pct": 37.1
+ },
+ "cifar10_g1_r16": {
+  "qr_share_b1_pct": 32.9,
+  "qr_share_b128_pct": 34.2
+ },
+ "cifar10_g8_r2": {
+  "qr_share_b1_pct": 34.6,
+  "qr_share_b128_pct": 33.8
+ }
+}

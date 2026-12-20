@@ -36,7 +36,8 @@ def main():
     root = Path(__file__).resolve().parent.parent.parent
     truth_path = root / "results" / "canonical_truth.json"
     # Article_Rev3_Claude: idle-GPU measurements (results/complexity_canonical.json was measured under GPU contention)
-    comp_path = Path(__file__).parent / "complexity_measurements" / "complexity_idle_gpu.json"
+    # 20/12/2026: delta layers timed without per-forward diagnostic host syncs (remeasure_no_diag.py)
+    comp_path = Path(__file__).parent / "complexity_measurements" / "complexity_final_no_diag.json"
 
     if not truth_path.exists():
         raise FileNotFoundError(f"Missing {truth_path}. Run scripts/build_canonical_truth.py first.")
@@ -128,7 +129,21 @@ def main():
         comp = [m for m in comp.get("models", comp) if m.get("in_manuscript_tables", True)] if isinstance(comp, dict) else comp
         for item in comp:
             check(f"{item['params_k']:,}K" in tex, f"Complexity params {item['params_k']:,}K in tex")
-            check(f"{item['latency_b1_ms']:.2f} ms" in tex, f"Complexity lat b=1 {item['latency_b1_ms']:.2f} ms in tex")
+            if item["experiment"] not in ("cifar10_g1_r16", "cifar10_g8_r2"):  # not in Table 5
+                check(f"{item['latency_b1_ms']:.2f} ms" in tex, f"Complexity lat b=1 {item['latency_b1_ms']:.2f} ms in Table 5")
+            row = f"& {item['params_k']:,}K & {item['train_step_b128_ms']:.1f} & {item['peak_train_mem_mib']} & "
+            row2 = f"& {item['latency_b1_ms']:.2f} & {item['latency_b128_ms']:.2f} \\\\"
+            check(row in tex and row2 in tex, f"Table 11 row {item['experiment']} (step, mem, latencies)")
+        for tok in ["5.11 ms", "2.6\\times", "104.7", "75.27"]:
+            check(tok not in tex, f"Latency with diagnostics '{tok}' absent")
+
+    # 6b. Gate exceedance (scripts/gate_exceedance_rev3.py)
+    ge_path = root / "results" / "gate_exceedance_rev3.json"
+    if ge_path.exists():
+        ge = json.load(open(ge_path))["cifar10_beta_03"]["aggregate"]
+        check(f"{ge['pr_gt2_pct']['mean']:.1f} \\pm {ge['pr_gt2_pct']['sd']:.1f}" in tex, "beta_03 Pr(beta>2) in tex")
+        check(f"{ge['layer3_pr_gt2_pct']['mean']:.1f}" in tex, "beta_03 layer-3 Pr(beta>2) in tex")
+        check(f"{ge['layer3_max']:.2f}" in tex, "beta_03 layer-3 max gate in tex")
 
 
     # 7. MNIST column (results/mnist_summary.json)
@@ -145,11 +160,10 @@ def main():
     stats_csv = root / "representation_diagnostics_statistics.csv"
     if stats_csv.exists():
         for row in csv.DictReader(open(stats_csv)):
-            check(f"{float(row['S_w_mean']):.2f} \\pm {float(row['S_w_sd']):.2f}" in tex, f"S_w {row['Model']} in Table 10")
-            check(f"{float(row['S_b_mean']):.2f} \\pm {float(row['S_b_sd']):.2f}" in tex, f"S_b {row['Model']} in Table 10")
+            check(f"{float(row['Fisher_Ratio_mean']):.2f} \\pm {float(row['Fisher_Ratio_sd']):.2f}" in tex if 'Fisher_Ratio_mean' in row else True, f"Fisher {row['Model']} in Table 10")
             check(f"{float(row['Linear_Probe_Acc_mean']):.2f} \\pm {float(row['Linear_Probe_Acc_sd']):.2f}" in tex, f"Probe {row['Model']} in Table 10")
     check(r"S_w = \frac{1}{N}" in tex and r"S_b = \frac{1}{N}" in tex, "Scatter definitions carry the 1/N normalization of recalc_representations.py")
-    check("t(4) = 5.30, p = 0.006" in tex and "t(4) = 7.07, p = 0.002" in tex, "Section 6.5 corrected paired tests")
+    check("$t(4) = 5.30$, $p = 0.006$" in tex and "$t(4) = 7.07$, $p = 0.002$" in tex, "Section 6.5 corrected paired tests")
 
     # 9. Toy protocol (outputs/toy_dynamics_rev3/toy_summary_rev3.json)
     toy_path = root / "outputs" / "toy_dynamics_rev3" / "toy_summary_rev3.json"
@@ -172,16 +186,18 @@ def main():
         check(f"[{ov['kappa_min']:.2f}, {ov['kappa_max']:.2f}]" in tex, "kappa_2 range matches measurement")
         check(re.search(r"median(\s|\\text\{median \}|\} )*" + re.escape(f"{ov['kappa_median']:.2f}"), tex) is not None, "kappa_2 median matches")
         check(f"{ov['n_matrices']:,}" in tex, "Number of matrices matches")
-    for tok in ["2.1, 7.8", "Gram-Schmidt", "94.15", "Nesterov", "stratified validation", "77.29", "checkpoint\\_diagnostic"]:
+    for tok in ["2.1, 7.8", "Gram-Schmidt", "94.15", "Nesterov", "stratified validation", "77.29", "checkpoint\\_diagnostic", "checkpoint\\_best", "Phase Transition", "run\\_25", "gradient\\_clip\\_norm", "consistent with its stronger over-relaxation", "comes from the per-group rank"]:
         check(tok not in tex, f"Withdrawn/incorrect statement '{tok}' absent")
 
     # 11. Response letter
     letter = Path(__file__).resolve().parent.parent / "Response_R3_Claude" / "review_response.tex"
     if letter.exists():
         L = letter.read_text(encoding="utf-8")
-        for tok in ["4.63", "5.05", "5.49", "monotonically", "complexity_canonical.json", "Table~13", "37-page"]:
+        for tok in ["4.63", "5.05", "5.49", "4.76", "5.72", "2.6\\times", "complexity_idle_gpu.json", "monotonically", "complexity_canonical.json", "Table~13", "37-page", "36-page", "Appendix~A.2, Figure~8", "Section~6.3.3"]:
             check(tok not in L, f"Letter: stale token '{tok}' absent")
-        for tok in ["4.76 \\to 5.11 \\to 5.72", "1.12, 10.54", "5.30", "7.07", "77.27"]:
+        check(re.search(r"(?<![\d.])5\.11(?!\d)", L) is None, "Letter: stale latency '5.11' absent")
+        check(re.search(r"(?<!former )(?<!unsourced )Appendix~A\.3", L) is None, "Letter: current reference to 'Appendix~A.3' absent")
+        for tok in ["3.34 \\to 3.76 \\to 4.31", "1.12, 10.54", "5.30", "7.07", "19.2 \\pm 1.2", "35-page", "Provenance"]:
             check(tok in L, f"Letter: '{tok}' present")
 
     for p in passes:

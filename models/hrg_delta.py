@@ -14,6 +14,7 @@ class HRGDeltaLayer(nn.Module):
         value_map_type: str = "grouped_conv",
         q_mode: str = "qr",
         eps: float = 1e-8,
+        enable_diagnostics: bool = True,
     ):
         super().__init__()
         
@@ -31,6 +32,7 @@ class HRGDeltaLayer(nn.Module):
         self.beta_max = beta_max
         self.q_mode = q_mode
         self.eps = eps
+        self.enable_diagnostics = enable_diagnostics
         
         self.pool = nn.AdaptiveAvgPool2d(1)
         
@@ -86,10 +88,11 @@ class HRGDeltaLayer(nn.Module):
             q, _ = torch.linalg.qr(raw_q, mode="reduced")
             
         # Diagnostics: orthogonality error
-        with torch.no_grad():
-            qt_q = torch.einsum("bgdi,bgdj->bgij", q, q)
-            eye = torch.eye(self.rank, device=q.device).view(1, 1, self.rank, self.rank)
-            self.last_orthogonality_error = torch.linalg.matrix_norm(qt_q - eye, ord="fro").mean().item()
+        if self.enable_diagnostics:
+            with torch.no_grad():
+                qt_q = torch.einsum("bgdi,bgdj->bgij", q, q)
+                eye = torch.eye(self.rank, device=q.device).view(1, 1, self.rank, self.rank)
+                self.last_orthogonality_error = torch.linalg.matrix_norm(qt_q - eye, ord="fro").mean().item()
             
         return q
 
@@ -104,11 +107,12 @@ class HRGDeltaLayer(nn.Module):
         beta = self.beta_max * torch.sigmoid(raw_beta)
         
         # Diagnostics
-        with torch.no_grad():
-            self.last_beta = beta.detach()
-            self.last_beta_mean = beta.mean().item()
-            self.last_beta_max = beta.max().item()
-            self.last_hyper_fraction = (beta > 1.0).float().mean().item()
+        if self.enable_diagnostics:
+            with torch.no_grad():
+                self.last_beta = beta.detach()
+                self.last_beta_mean = beta.mean().item()
+                self.last_beta_max = beta.max().item()
+                self.last_hyper_fraction = (beta > 1.0).float().mean().item()
             
         return beta
 
