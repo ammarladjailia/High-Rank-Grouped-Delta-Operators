@@ -3,7 +3,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23110501-blue.svg)](https://doi.org/10.5281/zenodo.23110501)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25460150-blue.svg)](https://doi.org/10.5281/zenodo.25460150)
 
 Official PyTorch implementation and empirical replication package for the research paper:  
 **"High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks"** (*Scientific Reports*, Springer Nature).
@@ -381,7 +381,7 @@ If you find this code or our methodology useful in your research, please cite:
   journal={Scientific Reports},
   publisher={Springer Nature},
   year={2026},
-  doi={10.5281/zenodo.23110501},
+  doi={10.5281/zenodo.25460150},
   url={https://github.com/ammarladjailia/High-Rank-Grouped-Delta-Operators}
 }
 ```
