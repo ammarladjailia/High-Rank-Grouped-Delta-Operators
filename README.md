@@ -319,7 +319,7 @@ Profile parameter counts, MACs, peak GPU memory, and inference latency:
 ```bash
 python scripts/measure_all_complexities.py
 ```
-The values reported in the paper were measured on an idle GPU with per-forward diagnostic host synchronizations (`.item()`) disabled via `HRGDeltaLayer(..., enable_diagnostics=False)`: `results/complexity_final_no_diag.json` (and `results/qr_share_no_diag.json` for QR kernel device-time shares). To reproduce these timings and profiler shares in separate processes:
+The values reported in the paper were measured on an idle GPU with per-forward diagnostic host synchronizations (`.item()`) disabled via `HRGDeltaLayer(..., enable_diagnostics=False)`: `results/complexity_final_no_diag.json` (and `results/qr_share_no_diag.json` for QR kernel device-time shares). MACs are counted with `thop` and exclude the batched QR factorizations and matrix products inside the delta layers, so they understate the cost of HRG-Delta; measured latency is the relevant cost comparison (Table 5 caption). To reproduce these timings and profiler shares in separate processes:
 ```bash
 python scripts/remeasure_no_diag.py time
 python scripts/remeasure_no_diag.py profile
