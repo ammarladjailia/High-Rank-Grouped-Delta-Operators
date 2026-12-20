@@ -6,7 +6,7 @@
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23110502-blue.svg)](https://doi.org/10.5281/zenodo.23110502)
 
 Official PyTorch implementation and empirical replication package for the research paper:  
-**"High-Rank Grouped Delta Operators Enable Dynamic Geometric Transformations in Residual Networks"** (*Scientific Reports*, Springer Nature).
+**"High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks"** (*Scientific Reports*, Springer Nature).
 
 ---
 
@@ -26,10 +26,12 @@ Official PyTorch implementation and empirical replication package for the resear
    - [Subspace Rank Sweep (Table 8 & Figure 4)](#subspace-rank-sweep-table-8--figure-4)
    - [Group Partitioning at Fixed Total Rank (Table 9 & Figure 5)](#group-partitioning-at-fixed-total-rank-table-9--figure-5)
    - [Feature Representations & Linear Probes (Table 10)](#feature-representations--linear-probes-table-10)
-   - [Channel Widths & Value Maps (Tables 11 & 12)](#channel-widths--value-maps-tables-11--12)
-   - [Complexity, FLOPs & Inference Latency (Table 13)](#complexity-flops--inference-latency-table-13)
-   - [Unified Figure Reproduction (Figures 1–10)](#unified-figure-reproduction-figures-110)
+   - [QR Conditioning of the Basis Generator (Section 6.6)](#qr-conditioning-of-the-basis-generator-section-66)
+   - [Complexity, FLOPs & Inference Latency (Tables 5 & 11)](#complexity-flops--inference-latency-tables-5--11)
+   - [MNIST (Table 5)](#mnist-table-5)
+   - [Unified Figure Reproduction](#unified-figure-reproduction)
    - [Statistical Significance Testing](#statistical-significance-testing)
+   - [Source-Level Audit](#source-level-audit)
 9. [Instant Replication via Pre-Computed Metrics](#instant-replication-via-pre-computed-metrics)
 10. [Citation](#citation)
 11. [License](#license)
@@ -40,7 +42,7 @@ Official PyTorch implementation and empirical replication package for the resear
 
 Standard residual connections compute translations of the form $x_{l+1} = x_l + F(x_l)$, which act along rank-1 unconstrained directions. **High-Rank Grouped Delta (HRG-Delta)** operators generalize residual learning by partitioning feature channels into $G$ disjoint groups and projecting the residual update onto dynamically generated $r$-dimensional orthonormal subspaces:
 
-$$\mathbf{x}_{l+1} = \mathbf{x}_l + \sum_{g=1}^G \mathbf{Q}^{(g)}(\mathbf{x}_l) \, \mathbf{B}^{(g)}(\mathbf{x}_l) \, {\mathbf{Q}^{(g)}(\mathbf{x}_l)}^	op \Big( \mathcal{V}^{(g)}(\mathbf{x}_l) - \mathbf{x}_l \Big)$$
+$$\mathbf{x}_{l+1} = \mathbf{x}_l + \sum_{g=1}^G \mathbf{Q}^{(g)}(\mathbf{x}_l) \, \mathbf{B}^{(g)}(\mathbf{x}_l) \, {\mathbf{Q}^{(g)}(\mathbf{x}_l)}^\top \Big( \mathcal{V}^{(g)}(\mathbf{x}_l) - \mathbf{x}_l \Big)$$
 
 ### Key Mathematical Properties
 1. **Dynamic Orthonormal Basis $\mathbf{Q}^{(g)}(\mathbf{x}) \in \mathbb{R}^{d_g \times r}$**: Generated on the fly from input channel descriptors via hypernetworks and reduced QR decomposition, guaranteeing ${\mathbf{Q}^{(g)}}^\top \mathbf{Q}^{(g)} = \mathbf{I}_r$.
@@ -73,7 +75,7 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 ## Repository Structure
 
 ```
-├── configs/               # 22 YAML configurations for all models, seeds, and sweeps
+├── configs/               # YAML configurations (CIFAR-10 and MNIST; seeds listed in each file)
 │   ├── cifar10_vanilla.yaml
 │   ├── cifar10_senet.yaml
 │   ├── cifar10_canet.yaml
@@ -82,7 +84,10 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 │   ├── cifar10_beta_01.yaml               # HRG-Delta (beta in [0,1])
 │   ├── cifar10_beta_03.yaml               # HRG-Delta (beta in [0,3])
 │   ├── cifar10_rank_*.yaml                # Rank sweep configs (r=1, 2, 4, 8, 16)
-│   └── cifar10_group_*.yaml               # Group sweep configs (G=1, 2, 4, 8)
+│   ├── cifar10_group_*.yaml               # Group sweep configs (G=1, 2, 4, 8)
+│   ├── cifar10_ddl.yaml                   # DDL baseline (r=1, G=1)
+│   ├── cifar10_g1_r16.yaml, cifar10_g8_r2.yaml # Fixed total rank Gr=16
+│   └── mnist_*.yaml                       # MNIST column of Table 5 (9 models)
 ├── models/                # PyTorch neural network modules
 │   ├── hrg_delta.py       # Core HRGDeltaLayer implementation
 │   ├── resnet.py          # ResNet-8 backbone and post-block integration
@@ -95,34 +100,40 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 │   ├── representation.py  # Fisher ratio, Sw/Sb scatter, linear probe
 │   └── complexity.py      # FLOPs, MACs, parameter counting, and latency
 ├── experiments/           # Benchmark and simulation experiments
-│   ├── toy_dynamics.py    # Synthetic linear dynamical system simulation
+│   ├── toy_dynamics_rev3.py # Toy systems of Table 4 and Figures 1 & 8 (Revision 3 protocol)
+│   ├── toy_dynamics.py    # Earlier analytical version, kept for reference
 │   └── geometric_advantage_benchmark.py # Representation margin benchmarking
-├── scripts/               # Figure generation and statistical analysis scripts
-│   ├── regenerate_all_figures_revision2.py # Master figure generation (Figs 1–10)
-│   ├── statistical_tests_canonical.py      # Statistical tests with Holm-Bonferroni
-│   ├── measure_baseline_complexity.py      # Latency & FLOPs profiler (Table 13)
+├── scripts/               # Aggregation, measurement, figure and statistics scripts
+│   ├── build_canonical_truth.py            # Builds results/canonical_truth.json from all runs
+│   ├── regenerate_all_figures_rev3.py      # Figures from canonical_truth.json (Revision 3)
+│   ├── measure_all_complexities.py         # Params, MACs, latency (Tables 5 & 11)
+│   ├── measure_baseline_complexity.py      # Earlier single-model profiler
+│   ├── measure_qr_conditioning.py          # kappa_2 of the basis generator (Section 6.6)
 │   ├── compute_linear_probe.py             # Linear probe and Fisher ratio (Table 10)
-│   ├── compare_groups_fixed_rank.py        # Group sweep analysis (Table 9)
-│   ├── make_fig4_fig5_canonical.py         # Rank & group figures (Figs 4 & 5)
-│   └── plot_beta_distributions.py          # Gate histograms (Fig 8)
+│   ├── compare_groups_fixed_rank.py        # Fixed total rank comparison (Table 9, Fig 5)
+│   ├── statistical_tests_canonical.py      # Statistical tests with Holm-Bonferroni
+│   ├── run_rev3_trainings.sh               # Revision 3 CIFAR-10 training queue
+│   ├── run_mnist_rev3.sh, aggregate_mnist.py # MNIST runs and aggregation
+│   ├── make_fig4_fig5_canonical.py         # Earlier rank & group figures
+│   ├── plot_beta_distributions.py          # Gate histograms
+│   ├── py312.sh                            # Runs a script with the repository root on PYTHONPATH
+│   └── regenerate_all_figures_revision2.py, regenerate_fig10_sensitivity.py
+│                                           # Revision 2 scripts, superseded (see below)
 ├── tests/                 # Unit test suite (pytest)
 │   ├── test_hrg.py        # Forward/backward, QR orthogonality, gate bounds
 │   ├── test_toy_dynamics.py # Eigenvalue recovery and stability boundaries
 │   ├── test_parameter_matched_adapter.py # Baseline dimension matching
 │   └── test_config.py     # Configuration loader validation
-├── replication_data/      # Canonical CSV results across all 5 seeds
-│   ├── results_canonical.csv
-│   ├── representation_diagnostics_statistics.csv
-│   ├── statistical_tests_cifar10_accuracy.csv
-│   └── complexity_results.csv
+├── results/               # Audited result files (see "Instant Replication")
+├── outputs/               # Toy-system summary and geometric benchmark outputs
+├── figures/               # Shared plotting style (style.py); generated figures go here
+├── audit/                 # run_audit.py: source-level audit of the manuscript
 ├── demo.py                # Minimal Working Example (< 2s execution)
-├── train.py               # Main training pipeline
+├── train.py               # Main training pipeline (CIFAR-10)
+├── train_mnist.py         # MNIST entry point (reuses train.py)
 ├── evaluate.py            # Model evaluation on test split
 ├── evaluate_checkpoint.py # Comprehensive diagnostic checkpoint evaluator
-├── requirements.txt       # Dependencies with version bounds
-├── environment.yml        # Conda environment definition
-├── pyproject.toml         # Packaging configuration
-├── setup.py               # Setuptools installation script
+├── requirements.txt       # Dependencies
 ├── LICENSE                # MIT License
 └── README.md              # This documentation
 ```
@@ -132,11 +143,11 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 ## System Requirements & Prerequisites
 
 - **Operating System:** Linux (Ubuntu 20.04/22.04 LTS tested), macOS, or Windows 10/11 with WSL2.
-- **Python:** Version 3.9, 3.10, 3.11, or 3.12.
+- **Python:** Version 3.9 to 3.12 (experiments run with Python 3.12, CUDA 12.8 and PyTorch 2.10).
 - **Hardware:**
   - *Standard replication:* Any CUDA-capable NVIDIA GPU with >= 6 GB VRAM (tested on NVIDIA RTX 4500 Ada 24GB).
   - *CPU fallback:* The code executes in CPU mode without modification for demos and small-scale testing.
-- **Software Dependencies:** PyTorch >= 2.0.0, torchvision >= 0.15.0, NumPy, SciPy, Pandas, PyYAML, Matplotlib, scikit-learn, tqdm, pytest.
+- **Software Dependencies:** PyTorch, torchvision, NumPy, SciPy, Pandas, PyYAML, Matplotlib, scikit-learn, tqdm, thop, pytest (see `requirements.txt`).
 
 ---
 
@@ -152,18 +163,10 @@ cd High-Rank-Grouped-Delta-Operators
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Install dependencies
+# Install dependencies (PyTorch 2.10 with CUDA 12.8, as in the paper)
 pip install --upgrade pip
+pip install torch==2.10.0 torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
-
-# (Optional) Install repository in editable mode
-pip install -e .
-```
-
-### Option B: Conda / Mamba Environment (~3 minutes)
-```bash
-conda env create -f environment.yml
-conda activate hrg-delta
 ```
 
 ---
@@ -180,15 +183,17 @@ python demo.py
 Testing HRG-Delta layer initialization and forward pass...
 Input shape:  [2, 64, 8, 8]
 Output shape: [2, 64, 8, 8]
-Gate mean:    0.5339
-Orthogonality error: 3.93e-07
+Gate mean:    0.53xx
+Orthogonality error: ~4e-07
 Backward pass successful: gradients verified.
 HRG-Delta verification complete.
 ```
+The input is random, so the gate mean and the orthogonality error vary slightly between runs.
+
 This minimal working example validates:
 1. Dynamic generation of orthonormal bases $\mathbf{Q}$ via QR decomposition.
 2. Orthogonality precision ($\|\mathbf{Q}^\top \mathbf{Q} - \mathbf{I}\|_F < 10^{-6}$).
-3. Bounded directional gating ($eta_i \in (0, 2)$).
+3. Bounded directional gating ($\beta_i \in (0, 2)$).
 4. Gradient propagation through basis generator, gating network, and value map.
 
 ---
@@ -209,78 +214,87 @@ All 8 test suites should pass in under 5 seconds:
 
 ## Reproduction Guide
 
-All experimental results reported in the paper can be trained from scratch or verified via canonical replication data.
+All experimental results reported in the paper can be trained from scratch or verified from the result files in `results/`. Each configuration lists its five seeds (`2026, 42, 123, 456, 789`); `train.py --config <file>` runs all of them, and `--seeds` selects a subset. Table numbers refer to the Revision 3 manuscript.
 
 ### Synthetic Dynamical Systems (Table 4 & Figure 1)
-To simulate the discrete linear dynamical systems $\mathbf{x}_{k+1} = (I - \mathbf{Q}\mathbf{B}\mathbf{Q}^\top)\mathbf{x}_k$ across gating regimes $eta \in \{0.5, 1.0, 1.5, 2.0\}$:
+To simulate the discrete linear dynamical systems $\mathbf{x}_{k+1} = (I - \mathbf{Q}\mathbf{B}\mathbf{Q}^\top)\mathbf{x}_k$ across gating regimes $\beta \in \{0.5, 1.0, 1.5, 2.0\}$:
 ```bash
-python experiments/toy_dynamics.py --output-dir outputs/toy
+python experiments/toy_dynamics_rev3.py --output-dir outputs/toy_dynamics_rev3 --fig-dir figures
 ```
+Protocol: $d=16$, $r=4$, $K=10$ steps, 20 random draws, optional per-step perturbation $\mathcal{N}(0, 10^{-4} I_d)$. Without noise the formula $\lambda = 1-\beta$ is recovered to machine precision; with noise, within 0.007. The summary is written to `outputs/toy_dynamics_rev3/toy_summary_rev3.json`.
+
 Outputs:
 - Active-coordinate trajectories ($c_k = \mathbf{Q}^\top \mathbf{x}_k$) demonstrating contraction, deadbeat nullification, and sign-alternating dynamics.
 - Full-space decomposition confirming strict preservation of the invariant orthogonal component $\|\mathbf{x}_{\perp}\|$.
 
 ### CIFAR-10 Baselines (Table 5 & Figure 2)
-To train the canonical models across the 5 evaluation seeds (`42, 123, 456, 789, 2026`):
+Test accuracy (mean ± SD over 5 seeds) of the canonical models:
 
 1. **Vanilla ResNet-8** ($92.47 \pm 0.17\%$):
    ```bash
-   python train.py --config configs/cifar10_vanilla.yaml --seed 42
+   python train.py --config configs/cifar10_vanilla.yaml
    ```
 2. **Parameter-Matched ConvNet Adapter** ($93.49 \pm 0.15\%$):
    ```bash
-   python train.py --config configs/cifar10_residual_adapter_parameter_matched.yaml --seed 42
+   python train.py --config configs/cifar10_residual_adapter_parameter_matched.yaml
    ```
 3. **Squeeze-and-Excitation ResNet** ($92.90 \pm 0.19\%$):
    ```bash
-   python train.py --config configs/cifar10_senet.yaml --seed 42
+   python train.py --config configs/cifar10_senet.yaml
    ```
 4. **Coordinate Attention ResNet** ($93.40 \pm 0.15\%$):
    ```bash
-   python train.py --config configs/cifar10_canet.yaml --seed 42
+   python train.py --config configs/cifar10_canet.yaml
    ```
-5. **HRG-Delta (Ours, $\beta \in [0,2]$)** ($93.65 \pm 0.11\%$):
+5. **DDL** ($r=1$, $G=1$; $93.47 \pm 0.18\%$):
    ```bash
-   python train.py --config configs/cifar10_full_dynamic.yaml --seed 42
+   python train.py --config configs/cifar10_ddl.yaml
+   ```
+6. **HRG-Delta (Ours, $r=4$, $G=4$, $\beta \in [0,2]$)** ($93.65 \pm 0.11\%$):
+   ```bash
+   python train.py --config configs/cifar10_full_dynamic.yaml
    ```
 
 ### Gating Domain Analysis (Table 6 & Figure 3)
 Evaluate the impact of gating bounds on accuracy and spectral proxy:
 ```bash
 # Contractive regime [0, 1]
-python train.py --config configs/cifar10_beta_01.yaml --seed 42
+python train.py --config configs/cifar10_beta_01.yaml
 
 # Over-relaxed regime [0, 2] (Canonical)
-python train.py --config configs/cifar10_full_dynamic.yaml --seed 42
+python train.py --config configs/cifar10_full_dynamic.yaml
 
 # Extended regime [0, 3]
-python train.py --config configs/cifar10_beta_03.yaml --seed 42
+python train.py --config configs/cifar10_beta_03.yaml
 ```
 
 ### Component Disentanglement (Table 7)
 Isolate the contribution of dynamic orthonormal bases versus dynamic gating:
 ```bash
 # Static Q, Dynamic Beta
-python train.py --config configs/cifar10_dynamic_beta.yaml --seed 42
+python train.py --config configs/cifar10_dynamic_beta.yaml
 
 # Dynamic Q, Static Beta
-python train.py --config configs/cifar10_dynamic_q.yaml --seed 42
+python train.py --config configs/cifar10_dynamic_q.yaml
 
 # Static Q, Static Beta
-python train.py --config configs/cifar10_static.yaml --seed 42
+python train.py --config configs/cifar10_static.yaml
 ```
 
 ### Subspace Rank Sweep (Table 8 & Figure 4)
 Evaluate subspace capacity with $r \in \{1, 2, 4, 8, 16\}$:
 ```bash
 for r in 1 2 4 8 16; do
-    python train.py --config configs/cifar10_rank_${r}.yaml --seed 42
+    python train.py --config configs/cifar10_rank_${r}.yaml
 done
 ```
 
-### Group Partitioning at Fixed Total Rank (Table 9 & Figure 5)
-Analyze the effect of group count $G \in \{1, 2, 4, 8\}$ at fixed total subspace rank $Gr = 16$:
+### Group Partitioning (Table 9 & Figure 5)
+Effect of the group count $G \in \{1, 2, 4, 8\}$ with $r=4$, and comparison at fixed total rank $Gr = 16$, i.e. $(G, r) \in \{(1, 16), (4, 4), (8, 2)\}$:
 ```bash
+for g in 1 2 8; do python train.py --config configs/cifar10_group_${g}.yaml; done
+python train.py --config configs/cifar10_g1_r16.yaml
+python train.py --config configs/cifar10_g8_r2.yaml
 python scripts/compare_groups_fixed_rank.py
 ```
 
@@ -289,18 +303,35 @@ Compute linear classification probe accuracy and Fisher discriminant ratios ($S_
 ```bash
 python scripts/compute_linear_probe.py
 ```
+Per-seed values: `results/representation_diagnostics_per_seed.csv`; paired tests: `results/representation_paired_comparisons.csv`.
 
-### Complexity, FLOPs & Inference Latency (Table 13)
-Profile parameter counts, MACs, peak GPU memory, and inference latency across batch sizes 1 and 128:
+### QR Conditioning of the Basis Generator (Section 6.6)
+Measures $\kappa_2$ of the raw generator output before QR, on the validation-selected checkpoints of the five canonical runs and the full CIFAR-10 test set (800,000 matrices):
 ```bash
-python scripts/measure_baseline_complexity.py
+python scripts/measure_qr_conditioning.py
+```
+Result: `results/qr_conditioning.json` ($\kappa_2 \in [1.12, 10.54]$, median 1.95).
+
+### Complexity, FLOPs & Inference Latency (Tables 5 & 11)
+Profile parameter counts, MACs, peak GPU memory, and inference latency:
+```bash
+python scripts/measure_all_complexities.py
+```
+The values reported in the paper were measured on an idle GPU: `results/complexity_idle_gpu.json`.
+
+### MNIST (Table 5)
+Trains the nine models of the MNIST column (5 seeds, 20 epochs) and aggregates them into `results/mnist_summary.json`:
+```bash
+bash scripts/run_mnist_rev3.sh
 ```
 
-### Unified Figure Reproduction (Figures 1–10)
-Generate all high-resolution figures from the manuscript directly into `./figures/`:
+### Unified Figure Reproduction
+First build the canonical truth file from all runs, then generate the figures into `./figures/`:
 ```bash
-python scripts/regenerate_all_figures_revision2.py
+python scripts/build_canonical_truth.py --run-missing-post-eval
+python scripts/regenerate_all_figures_rev3.py
 ```
+`scripts/regenerate_all_figures_revision2.py` and `scripts/regenerate_fig10_sensitivity.py` are kept for transparency only: they plotted synthetic arrays and were replaced in Revision 3.
 
 ### Statistical Significance Testing
 Compute paired $t$-tests, Wilcoxon signed-rank tests, Holm-Bonferroni adjusted $p$-values, and Cohen's $d$ effect sizes:
@@ -308,16 +339,21 @@ Compute paired $t$-tests, Wilcoxon signed-rank tests, Holm-Bonferroni adjusted $
 python scripts/statistical_tests_canonical.py
 ```
 
+### Source-Level Audit
+`audit/run_audit.py` checks every number reported in the manuscript and the response letter against the files in `results/`. It expects the manuscript (`main_springer.tex`) in its own folder and the repository results two levels up, as in the authors' working tree.
+
 ---
 
 ## Instant Replication via Pre-Computed Metrics
 
-To enable instant verification without requiring hundreds of GPU hours to re-train all models across 5 random seeds, the `replication_data/` directory provides complete canonical evaluation records:
+To enable verification without re-training all models across 5 seeds, the `results/` directory provides the audited evaluation records (it replaces the `replication_data/` folder of earlier versions):
 
-- **`results_canonical.csv`**: Full training runs across all models, seeds, accuracies, and parameter counts.
-- **`representation_diagnostics_statistics.csv`**: Intra-class scatter ($S_w$), inter-class scatter ($S_b$), Fisher ratios, and linear probe scores.
-- **`statistical_tests_cifar10_accuracy.csv`**: Complete statistical test battery (raw and Holm-corrected $p$-values, effect sizes).
-- **`complexity_results.csv`**: Measured inference latencies, MACs, parameter counts, and training durations.
+- **`canonical_truth.json`**, **`canonical_summary.csv`**: all CIFAR-10 runs, per seed and aggregated (accuracy, parameters, spectral proxy, gate statistics), with paired tests.
+- **`representation_diagnostics_per_seed.csv`**, **`representation_diagnostics_statistics.csv`**, **`representation_paired_comparisons.csv`**, **`hrg_vs_parameter_matched_per_seed.csv`**: $S_w$, $S_b$, Fisher ratios and linear probe scores (Table 10).
+- **`complexity_idle_gpu.json`**, **`complexity_canonical.json/.csv`**: parameters, MACs and latencies (Tables 5 & 11).
+- **`mnist_summary.json/.csv`**: MNIST column of Table 5.
+- **`qr_conditioning.json`**: QR conditioning (Section 6.6).
+- `outputs/toy_dynamics_rev3/toy_summary_rev3.json`: toy systems (Table 4).
 
 ---
 
@@ -327,7 +363,7 @@ If you find this code or our methodology useful in your research, please cite:
 
 ```bibtex
 @article{ladjailia2026highrank,
-  title={High-Rank Grouped Delta Operators Enable Dynamic Geometric Transformations in Residual Networks},
+  title={High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks},
   author={Ladjailia, Ammar and Bouzid, Aida and Zarzour, Hafed and Gulzar, Yonis and Alkanan, Mohannad and Ali, Musrrat},
   journal={Scientific Reports},
   publisher={Springer Nature},

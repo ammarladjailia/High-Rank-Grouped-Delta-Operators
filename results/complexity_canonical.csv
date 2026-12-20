@@ -1,0 +1,10 @@
+label,experiment,params,params_k,macs_m,latency_b1_ms,latency_b128_ms
+Vanilla ResNet,cifar10_vanilla,676682,677,288.98,0.97,4.55
+Param-matched Adapter,cifar10_residual_adapter_parameter_matched,941538,942,435.22,1.95,9.44
+SE-Net,cifar10_senet,681802,682,289.18,1.61,4.91
+CA-Net,cifar10_canet,686762,687,289.66,2.58,6.36
+"DDL (r=1, G=1)",cifar10_ddl,1087822,1088,441.4,4.48,21.01
+"Rank-1 Grouped (r=1, G=4)",cifar10_rank_1,812506,813,328.15,4.99,70.25
+"HRG-Delta (r=4, G=4)",cifar10_beta_02,941194,941,329.46,5.05,68.97
+"HRG-Delta (r=16, G=1)",cifar10_g1_r16,1713802,1714,448.01,4.63,21.54
+"HRG-Delta (r=2, G=8)",cifar10_g8_r2,812426,812,309.72,5.49,137.84

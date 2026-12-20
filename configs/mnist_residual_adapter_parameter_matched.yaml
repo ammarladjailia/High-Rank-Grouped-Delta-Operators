@@ -1,0 +1,16 @@
+base_config: cifar10_residual_adapter_parameter_matched.yaml
+
+# Revision 3 MNIST run: same model as cifar10_residual_adapter_parameter_matched, run with train_mnist.py
+experiment:
+  name: mnist_residual_adapter_parameter_matched
+  output_dir: outputs/mnist_residual_adapter_parameter_matched
+  seeds: [2026, 42, 123, 456, 789]
+
+dataset:
+  name: MNIST
+  root: data
+  image_size: 28
+  augmentation: none
+
+training:
+  epochs: 20

@@ -1,0 +1,10 @@
+experiment,label,n_seeds,acc_mean,acc_sd
+mnist_vanilla,Vanilla ResNet,5,99.642,0.03563705936240922
+mnist_residual_adapter_parameter_matched,Param-matched Adapter,5,99.658,0.040865633483402705
+mnist_senet,SE-Net,5,99.704,0.03130495168499695
+mnist_canet,CA-Net,5,99.656,0.04722287581246881
+mnist_ddl,"DDL (r=1, G=1)",5,99.656,0.04219004621945581
+mnist_rank_1,"Rank-1 Grouped (r=1, G=4)",5,99.686,0.025099800796019256
+mnist_beta_01,"HRG-Delta (beta in [0,1])",5,99.67999999999999,0.05099019513592467
+mnist_beta_02,"HRG-Delta (beta in [0,2])",5,99.696,0.03361547262794351
+mnist_beta_03,"HRG-Delta (beta in [0,3])",5,99.696,0.020736441353324624

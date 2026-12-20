@@ -1,0 +1,176 @@
+{
+ "note": "Final values: mean of 4 latency repetitions from two idle-GPU sessions on 19/12/2026 (07:35-07:55 and 07:55-08:11, only this process on the RTX 4500 Ada). Latency: measure_one() from scripts/measure_all_complexities.py. MACs: thop (QR not counted). Train step / peak memory: 100 SGD steps at b=128 after 20 warm-up.",
+ "models": [
+  {
+   "experiment": "cifar10_vanilla",
+   "params": 676682,
+   "params_k": 677,
+   "macs_m": 288.98,
+   "latency_b1_ms": 0.98,
+   "latency_b128_ms": 4.54,
+   "latency_b1_range": [
+    0.96,
+    1.02
+   ],
+   "latency_b128_range": [
+    4.51,
+    4.56
+   ],
+   "train_step_b128_ms": 18.0,
+   "peak_train_mem_mib": 555,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_residual_adapter_parameter_matched",
+   "params": 941538,
+   "params_k": 942,
+   "macs_m": 435.22,
+   "latency_b1_ms": 1.95,
+   "latency_b128_ms": 9.44,
+   "latency_b1_range": [
+    1.94,
+    1.95
+   ],
+   "latency_b128_range": [
+    9.43,
+    9.44
+   ],
+   "train_step_b128_ms": 33.4,
+   "peak_train_mem_mib": 972,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_senet",
+   "params": 681802,
+   "params_k": 682,
+   "macs_m": 289.18,
+   "latency_b1_ms": 1.6,
+   "latency_b128_ms": 4.9,
+   "latency_b1_range": [
+    1.59,
+    1.61
+   ],
+   "latency_b128_range": [
+    4.89,
+    4.91
+   ],
+   "train_step_b128_ms": 20.3,
+   "peak_train_mem_mib": 635,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_canet",
+   "params": 686762,
+   "params_k": 687,
+   "macs_m": 289.66,
+   "latency_b1_ms": 2.59,
+   "latency_b128_ms": 6.38,
+   "latency_b1_range": [
+    2.57,
+    2.6
+   ],
+   "latency_b128_range": [
+    6.37,
+    6.38
+   ],
+   "train_step_b128_ms": 28.4,
+   "peak_train_mem_mib": 733,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_ddl",
+   "params": 1087822,
+   "params_k": 1088,
+   "macs_m": 441.4,
+   "latency_b1_ms": 4.49,
+   "latency_b128_ms": 22.13,
+   "latency_b1_range": [
+    4.47,
+    4.51
+   ],
+   "latency_b128_range": [
+    21.93,
+    22.36
+   ],
+   "train_step_b128_ms": 51.5,
+   "peak_train_mem_mib": 912,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_rank_1",
+   "params": 812506,
+   "params_k": 813,
+   "macs_m": 328.15,
+   "latency_b1_ms": 5.04,
+   "latency_b128_ms": 74.76,
+   "latency_b1_range": [
+    5.01,
+    5.07
+   ],
+   "latency_b128_range": [
+    74.36,
+    75.33
+   ],
+   "train_step_b128_ms": 119.8,
+   "peak_train_mem_mib": 916,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_beta_02",
+   "params": 941194,
+   "params_k": 941,
+   "macs_m": 329.46,
+   "latency_b1_ms": 5.11,
+   "latency_b128_ms": 75.27,
+   "latency_b1_range": [
+    5.09,
+    5.14
+   ],
+   "latency_b128_range": [
+    74.35,
+    76.97
+   ],
+   "train_step_b128_ms": 104.7,
+   "peak_train_mem_mib": 934,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_g1_r16",
+   "params": 1713802,
+   "params_k": 1714,
+   "macs_m": 448.01,
+   "latency_b1_ms": 4.76,
+   "latency_b128_ms": 22.42,
+   "latency_b1_range": [
+    4.68,
+    4.86
+   ],
+   "latency_b128_range": [
+    22.04,
+    22.79
+   ],
+   "train_step_b128_ms": 51.1,
+   "peak_train_mem_mib": 955,
+   "in_manuscript_tables": true
+  },
+  {
+   "experiment": "cifar10_g8_r2",
+   "params": 812426,
+   "params_k": 812,
+   "macs_m": 309.72,
+   "latency_b1_ms": 5.72,
+   "latency_b128_ms": 146.04,
+   "latency_b1_range": [
+    5.64,
+    5.86
+   ],
+   "latency_b128_range": [
+    143.97,
+    150.76
+   ],
+   "train_step_b128_ms": 171.9,
+   "peak_train_mem_mib": 948,
+   "in_manuscript_tables": true
+  }
+ ]
+}

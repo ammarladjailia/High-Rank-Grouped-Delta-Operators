@@ -1,247 +1,329 @@
+import json
+import os
+import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import numpy as np
-import pandas as pd
-import json
-import os
 
-def set_seed(seed):
+
+def set_seed(seed: int) -> None:
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
     np.random.seed(seed)
 
-def generate_spiked_subspace_dataset(num_samples=5000, G=4, dg=16, r=4, num_classes=10, noise_scale=3.0, seed=42):
-    set_seed(seed)
-    C = G * dg
-    prototypes = F.normalize(torch.randn(num_classes, G, r), dim=-1)
-    labels = torch.randint(0, num_classes, (num_samples,))
-    
-    # 8-dim orientation context that controls the rotating subspace
-    Z = torch.randn(num_samples, 8)
-    W_orient = torch.randn(8, G * dg * r)
-    
-    X_feats = torch.zeros(num_samples, G, dg)
-    
-    for i in range(num_samples):
-        y = labels[i]
-        z_i = Z[i]
-        raw_U = (z_i @ W_orient).view(G, dg, r)
-        Q_true, _ = torch.linalg.qr(raw_U)
-        
-        for g in range(G):
-            # Informative rank-r signal in active subspace
-            sig = Q_true[g] @ (prototypes[y, g] + 0.05 * torch.randn(r))
-            
-            # High-energy distractor strictly in orthogonal complement Q_perp
-            dist_raw = torch.randn(dg)
-            dist_perp = dist_raw - Q_true[g] @ (Q_true[g].T @ dist_raw)
-            distractor = F.normalize(dist_perp, dim=0) * (noise_scale * torch.randn(1).abs() + 1.0)
-            
-            X_feats[i, g] = sig + distractor
-            
-    X_full = torch.cat([Z, X_feats.view(num_samples, -1)], dim=-1) # [N, 8 + 64] = [N, 72]
-    return X_full, labels
 
-# 1. Vanilla ResNet/MLP Backbone
-class VanillaModel(nn.Module):
-    def __init__(self, in_dim=72, hidden_dim=128, num_classes=10):
+def create_spiked_task(G: int = 4, dg: int = 16, r: int = 4, num_classes: int = 10, ctx_dim: int = 8, seed: int = 42):
+    """Create shared class prototypes and subspace-orientation map for one seed."""
+    gen = torch.Generator().manual_seed(seed)
+    prototypes = F.normalize(torch.randn(num_classes, G, r, generator=gen), dim=-1)
+    w_orient = torch.randn(ctx_dim, G * dg * r, generator=gen) / np.sqrt(ctx_dim)
+    return prototypes, w_orient
+
+
+def sample_spiked_dataset(
+    prototypes: torch.Tensor,
+    w_orient: torch.Tensor,
+    num_samples: int,
+    noise_scale: float,
+    G: int = 4,
+    dg: int = 16,
+    r: int = 4,
+    ctx_dim: int = 8,
+    sample_seed: int = 0,
+):
+    """Sample inputs [z, x_feat] where signal lies in Q*(z) and noise lies in S^perp(z)."""
+    gen = torch.Generator().manual_seed(sample_seed)
+    num_classes = prototypes.size(0)
+    labels = torch.randint(0, num_classes, (num_samples,), generator=gen)
+
+    z = torch.randn(num_samples, ctx_dim, generator=gen)
+    raw_u = (z @ w_orient).view(num_samples, G, dg, r)
+    q_true, _ = torch.linalg.qr(raw_u, mode="reduced")  # [N, G, dg, r]
+
+    proto_y = prototypes[labels]  # [N, G, r]
+    eps_sig = 0.05 * torch.randn(num_samples, G, r, generator=gen)
+    sig = torch.einsum("ngdr,ngr->ngd", q_true, proto_y + eps_sig)
+
+    xi = torch.randn(num_samples, G, dg, generator=gen)
+    proj_xi = torch.einsum("ngdr,ngd->ngr", q_true, xi)
+    eta_perp = xi - torch.einsum("ngdr,ngr->ngd", q_true, proj_xi)
+    distractor = noise_scale * eta_perp
+
+    x_feats = (sig + distractor).reshape(num_samples, G * dg)
+    x_full = torch.cat([z, x_feats], dim=-1)  # [N, ctx_dim + G*dg]
+    return x_full, labels
+
+
+class ClassifierHead(nn.Module):
+    def __init__(self, in_dim: int = 72, hidden_dim: int = 128, num_classes: int = 10):
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(in_dim, hidden_dim),
             nn.BatchNorm1d(hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, hidden_dim),
-            nn.BatchNorm1d(hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, num_classes)
+            nn.ReLU(inplace=True),
+            nn.Linear(hidden_dim, num_classes),
         )
-    def forward(self, x):
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
 
-# 2. Magnitude-Only Channel Attention (SE-Net)
-class SENetModel(nn.Module):
-    def __init__(self, in_dim=72, hidden_dim=128, num_classes=10):
+
+class VanillaResidualModel(nn.Module):
+    """Parameter-matched standard residual MLP block + shared classifier."""
+
+    def __init__(self, ctx_dim: int = 8, feat_dim: int = 64, hidden_res: int = 148, num_classes: int = 10):
         super().__init__()
-        self.fc1 = nn.Linear(in_dim, hidden_dim)
-        self.bn1 = nn.BatchNorm1d(hidden_dim)
-        self.se = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim // 4),
-            nn.ReLU(),
-            nn.Linear(hidden_dim // 4, hidden_dim),
-            nn.Sigmoid()
+        self.ctx_dim = ctx_dim
+        self.res_block = nn.Sequential(
+            nn.Linear(ctx_dim + feat_dim, hidden_res, bias=False),
+            nn.BatchNorm1d(hidden_res),
+            nn.ReLU(inplace=True),
+            nn.Linear(hidden_res, feat_dim, bias=False),
+            nn.BatchNorm1d(feat_dim),
         )
-        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
-        self.bn2 = nn.BatchNorm1d(hidden_dim)
-        self.classifier = nn.Linear(hidden_dim, num_classes)
-    def forward(self, x):
-        h = F.relu(self.bn1(self.fc1(x)))
-        # Magnitude scaling across channels in fixed Cartesian basis
-        w = self.se(h)
-        h = h * w
-        h = F.relu(self.bn2(self.fc2(h)))
-        return self.classifier(h)
+        self.head = ClassifierHead(ctx_dim + feat_dim, 128, num_classes)
 
-# 3. Coordinate Attention (CA-Net)
-class CANetModel(nn.Module):
-    def __init__(self, in_dim=72, hidden_dim=128, num_classes=10):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = x[:, : self.ctx_dim]
+        feat = x[:, self.ctx_dim :]
+        h = F.relu(feat + self.res_block(x), inplace=True)
+        return self.head(torch.cat([z, h], dim=-1))
+
+
+class SENetResidualModel(nn.Module):
+    """Parameter-matched residual block + Squeeze-and-Excitation channel gating."""
+
+    def __init__(self, ctx_dim: int = 8, feat_dim: int = 64, hidden_res: int = 144, num_classes: int = 10):
         super().__init__()
-        self.fc1 = nn.Linear(in_dim, hidden_dim)
-        self.bn1 = nn.BatchNorm1d(hidden_dim)
-        self.ca_pool = nn.Linear(hidden_dim, hidden_dim // 4)
-        self.ca_act = nn.ReLU()
-        self.ca_out = nn.Linear(hidden_dim // 4, hidden_dim)
-        self.fc2 = nn.Linear(hidden_dim, hidden_dim)
-        self.bn2 = nn.BatchNorm1d(hidden_dim)
-        self.classifier = nn.Linear(hidden_dim, num_classes)
-    def forward(self, x):
-        h = F.relu(self.bn1(self.fc1(x)))
-        attn = torch.sigmoid(self.ca_out(self.ca_act(self.ca_pool(h))))
-        h = h * attn
-        h = F.relu(self.bn2(self.fc2(h)))
-        return self.classifier(h)
+        self.ctx_dim = ctx_dim
+        self.res_block = nn.Sequential(
+            nn.Linear(ctx_dim + feat_dim, hidden_res, bias=False),
+            nn.BatchNorm1d(hidden_res),
+            nn.ReLU(inplace=True),
+            nn.Linear(hidden_res, feat_dim, bias=False),
+            nn.BatchNorm1d(feat_dim),
+        )
+        self.se = nn.Sequential(
+            nn.Linear(ctx_dim + feat_dim, 16),
+            nn.ReLU(inplace=True),
+            nn.Linear(16, feat_dim),
+            nn.Sigmoid(),
+        )
+        self.head = ClassifierHead(ctx_dim + feat_dim, 128, num_classes)
 
-# 4. Deep Delta Learning (DDL): Rank 1, 1 Group (r=1, G=1)
-class DDLModel(nn.Module):
-    def __init__(self, in_dim=72, ctx_dim=8, feat_dim=64, num_classes=10):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = x[:, : self.ctx_dim]
+        feat = x[:, self.ctx_dim :]
+        h = F.relu(feat + self.res_block(x), inplace=True)
+        w = self.se(torch.cat([z, h], dim=-1))
+        h = h * w
+        return self.head(torch.cat([z, h], dim=-1))
+
+
+class CANetResidualModel(nn.Module):
+    """Parameter-matched residual block + two-branch coordinate/grouped channel attention."""
+
+    def __init__(self, ctx_dim: int = 8, feat_dim: int = 64, hidden_res: int = 140, num_classes: int = 10):
+        super().__init__()
+        self.ctx_dim = ctx_dim
+        self.res_block = nn.Sequential(
+            nn.Linear(ctx_dim + feat_dim, hidden_res, bias=False),
+            nn.BatchNorm1d(hidden_res),
+            nn.ReLU(inplace=True),
+            nn.Linear(hidden_res, feat_dim, bias=False),
+            nn.BatchNorm1d(feat_dim),
+        )
+        self.ca_shared = nn.Sequential(
+            nn.Linear(ctx_dim + feat_dim, 16),
+            nn.BatchNorm1d(16),
+            nn.ReLU(inplace=True),
+        )
+        self.ca_branch1 = nn.Linear(16, feat_dim)
+        self.ca_branch2 = nn.Linear(16, feat_dim)
+        self.head = ClassifierHead(ctx_dim + feat_dim, 128, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = x[:, : self.ctx_dim]
+        feat = x[:, self.ctx_dim :]
+        h = F.relu(feat + self.res_block(x), inplace=True)
+        s = self.ca_shared(torch.cat([z, h], dim=-1))
+        w = torch.sigmoid(self.ca_branch1(s)) * torch.sigmoid(self.ca_branch2(s))
+        h = h * w
+        return self.head(torch.cat([z, h], dim=-1))
+
+
+class DDLResidualModel(nn.Module):
+    """Parameter-matched true rank-1 residual Deep Delta Learning layer: x + beta * q q^T (V(x) - x)."""
+
+    def __init__(self, ctx_dim: int = 8, feat_dim: int = 64, value_hidden: int = 128, num_classes: int = 10):
         super().__init__()
         self.ctx_dim = ctx_dim
         self.feat_dim = feat_dim
-        self.q_gen = nn.Linear(ctx_dim, feat_dim)
-        self.beta_gen = nn.Linear(ctx_dim, 1)
-        self.fc = nn.Sequential(
-            nn.Linear(ctx_dim + feat_dim, 128),
-            nn.BatchNorm1d(128),
-            nn.ReLU(),
-            nn.Linear(128, num_classes)
+        self.q_gen = nn.Linear(ctx_dim + feat_dim, feat_dim)
+        self.beta_gen = nn.Linear(ctx_dim + feat_dim, 1)
+        nn.init.constant_(self.beta_gen.bias, -1.0)
+        self.value_map = nn.Sequential(
+            nn.Linear(feat_dim, value_hidden, bias=False),
+            nn.BatchNorm1d(value_hidden),
+            nn.ReLU(inplace=True),
+            nn.Linear(value_hidden, feat_dim, bias=False),
+            nn.BatchNorm1d(feat_dim),
+            nn.ReLU(inplace=True),
         )
-    def forward(self, x):
-        z = x[:, :self.ctx_dim]
-        feat = x[:, self.ctx_dim:]
-        
-        q = F.normalize(self.q_gen(z), dim=-1) # [B, feat_dim]
-        beta = 2.0 * torch.sigmoid(self.beta_gen(z)) # [B, 1]
-        
-        proj = (feat * q).sum(dim=-1, keepdim=True) # [B, 1]
-        update = beta * proj * q # Rank-1 subspace update
-        
-        filtered_feat = feat + update
-        return self.fc(torch.cat([z, filtered_feat], dim=-1))
+        self.head = ClassifierHead(ctx_dim + feat_dim, 128, num_classes)
 
-# 5. HRG-Delta: Rank 4, 4 Groups (r=4, G=4, Ours)
-class HRGDeltaModel(nn.Module):
-    def __init__(self, in_dim=72, ctx_dim=8, G=4, dg=16, r=4, num_classes=10):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = x[:, : self.ctx_dim]
+        feat = x[:, self.ctx_dim :]
+        q = F.normalize(self.q_gen(x), dim=-1, eps=1e-8)
+        beta = 2.0 * torch.sigmoid(self.beta_gen(x))
+        v = self.value_map(feat)
+        residual = v - feat
+        proj = (residual * q).sum(dim=-1, keepdim=True)
+        h = feat + beta * proj * q
+        return self.head(torch.cat([z, h], dim=-1))
+
+
+class HRGDeltaResidualModel(nn.Module):
+    """True residual HRG-Delta layer: x + Q B Q^T (V(x) - x) per channel group."""
+
+    def __init__(self, ctx_dim: int = 8, G: int = 4, dg: int = 16, r: int = 4, num_classes: int = 10):
         super().__init__()
         self.ctx_dim = ctx_dim
         self.G = G
         self.dg = dg
         self.r = r
-        
-        self.q_gen = nn.Linear(ctx_dim, G * dg * r)
-        self.beta_gen = nn.Linear(ctx_dim, G * r)
-        self.value_gen = nn.Linear(G * dg, G * dg)
-        
-        self.fc = nn.Sequential(
-            nn.Linear(G * r, 128),
-            nn.BatchNorm1d(128),
-            nn.ReLU(),
-            nn.Linear(128, num_classes)
-        )
-    def forward(self, x):
-        b = x.size(0)
-        z = x[:, :self.ctx_dim]
-        feat = x[:, self.ctx_dim:].view(b, self.G, self.dg)
-        
-        raw_q = self.q_gen(z).view(b, self.G, self.dg, self.r)
-        Q, _ = torch.linalg.qr(raw_q) # [B, G, dg, r] orthonormal basis
-        Beta = 2.0 * torch.sigmoid(self.beta_gen(z)).view(b, self.G, self.r) # [B, G, r]
-        
-        # Subspace projection and gating
-        proj = torch.einsum("bgdr,bgd->bgr", Q, feat) # [B, G, r]
-        gated_subspace = Beta * proj # [B, G, r]
-        
-        return self.fc(gated_subspace.reshape(b, -1))
+        feat_dim = G * dg
 
-def train_and_eval(model, train_x, train_y, test_x, test_y, device, epochs=30):
+        self.q_gen = nn.Linear(ctx_dim + feat_dim, G * dg * r)
+        self.beta_gen = nn.Linear(ctx_dim + feat_dim, G * r)
+        nn.init.constant_(self.beta_gen.bias, -1.0)
+        self.value_map = nn.Sequential(
+            nn.Conv1d(feat_dim, feat_dim, kernel_size=1, groups=G, bias=False),
+            nn.BatchNorm1d(feat_dim),
+            nn.ReLU(inplace=True),
+        )
+        self.head = ClassifierHead(ctx_dim + feat_dim, 128, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b = x.size(0)
+        z = x[:, : self.ctx_dim]
+        feat = x[:, self.ctx_dim :]
+
+        raw_q = self.q_gen(x).view(b, self.G, self.dg, self.r)
+        q, _ = torch.linalg.qr(raw_q, mode="reduced")  # [B, G, dg, r]
+        beta = 2.0 * torch.sigmoid(self.beta_gen(x)).view(b, self.G, self.r)  # [B, G, r]
+
+        v = self.value_map(feat.unsqueeze(-1)).squeeze(-1)  # [B, G*dg]
+        res_grouped = (v - feat).view(b, self.G, self.dg)
+        proj = torch.einsum("bgdr,bgd->bgr", q, res_grouped)
+        gated = beta * proj
+        update = torch.einsum("bgdr,bgr->bgd", q, gated).reshape(b, self.G * self.dg)
+
+        h = feat + update
+        return self.head(torch.cat([z, h], dim=-1))
+
+
+def train_and_eval(model, train_x, train_y, test_x, test_y, device, epochs: int = 50) -> float:
     model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.005, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     criterion = nn.CrossEntropyLoss()
-    
+
     n_train = train_x.size(0)
     batch_size = 64
-    
-    for epoch in range(epochs):
+
+    for _ in range(epochs):
         model.train()
         perm = torch.randperm(n_train)
         for i in range(0, n_train, batch_size):
-            idx = perm[i:i+batch_size]
+            idx = perm[i : i + batch_size]
             xb, yb = train_x[idx].to(device), train_y[idx].to(device)
             optimizer.zero_grad()
             out = model(xb)
             loss = criterion(out, yb)
             loss.backward()
             optimizer.step()
-            
+        scheduler.step()
+
     model.eval()
     with torch.no_grad():
-        test_xb = test_x.to(device)
-        test_yb = test_y.to(device)
-        preds = model(test_xb).argmax(dim=-1)
-        acc = (preds == test_yb).float().mean().item() * 100.0
+        preds = model(test_x.to(device)).argmax(dim=-1)
+        acc = (preds == test_y.to(device)).float().mean().item() * 100.0
     return acc
 
+
 def run_benchmark():
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"=== Structured Multi-Subspace Spiked Covariance Benchmark (Device: {device}) ===")
-    
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cpu", action="store_true", help="Run on CPU to avoid GPU contention.")
+    args = parser.parse_args()
+
+    if args.cpu:
+        torch.set_num_threads(4)
+        device = torch.device("cpu")
+    else:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"=== Spiked Multi-Subspace Covariance Benchmark Sweep (Device: {device}) ===", flush=True)
+
     seeds = [42, 123, 456, 789, 2026]
+    sigmas = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
     models = {
-        "Vanilla ResNet": lambda: VanillaModel(),
-        "SE-Net (Magnitude-only)": lambda: SENetModel(),
-        "CA-Net (Coordinate-Attn)": lambda: CANetModel(),
-        "DDL (Rank-1, G=1)": lambda: DDLModel(),
-        "HRG-Delta (Rank-4, G=4, Ours)": lambda: HRGDeltaModel()
+        "Vanilla ResNet": lambda: VanillaResidualModel(),
+        "SE-Net": lambda: SENetResidualModel(),
+        "CA-Net": lambda: CANetResidualModel(),
+        "DDL (r=1, G=1)": lambda: DDLResidualModel(),
+        "HRG-Delta (r=4, G=4)": lambda: HRGDeltaResidualModel(),
     }
-    
-    results = {m: [] for m in models}
-    
-    for s in seeds:
-        print(f"\n--- Running Seed {s} ---")
-        train_x, train_y = generate_spiked_subspace_dataset(num_samples=4000, seed=s)
-        test_x, test_y = generate_spiked_subspace_dataset(num_samples=1000, seed=s + 10000)
-        
-        for name, constructor in models.items():
-            set_seed(s)
-            model = constructor()
-            acc = train_and_eval(model, train_x, train_y, test_x, test_y, device, epochs=30)
-            results[name].append(acc)
-            print(f"  {name:<30}: {acc:.2f}%")
-            
-    records = []
-    print("\n" + "="*80)
-    print("FINAL 5-SEED RESULTS FOR GEOMETRIC ADVANTAGE BENCHMARK")
-    print("="*80)
-    print(f"{'Model':<30} | {'Test Accuracy (Mean ± SD)':<25} | {'All 5 Seeds'}")
-    print("-" * 80)
-    for name, accs in results.items():
-        mean_acc = np.mean(accs)
-        std_acc = np.std(accs, ddof=1)
-        seed_str = ", ".join([f"{a:.1f}%" for a in accs])
-        print(f"{name:<30} | {mean_acc:.2f}% ± {std_acc:.2f}%{'':<10} | [{seed_str}]")
-        records.append({
-            "Model": name,
-            "Accuracy_Mean": mean_acc,
-            "Accuracy_SD": std_acc,
-            "Seeds": accs
-        })
-        
+
+    param_counts = {name: sum(p.numel() for p in ctor().parameters()) for name, ctor in models.items()}
+    print("Model parameter counts:", param_counts, flush=True)
+
+    per_seed_records = []
+    summary_records = []
+
+    for sigma in sigmas:
+        print(f"\n--- sigma_distractor = {sigma} ---", flush=True)
+        sigma_res = {m: [] for m in models}
+        for s in seeds:
+            prototypes, w_orient = create_spiked_task(seed=s)
+            train_x, train_y = sample_spiked_dataset(prototypes, w_orient, 4000, sigma, sample_seed=s * 100 + 1)
+            test_x, test_y = sample_spiked_dataset(prototypes, w_orient, 1000, sigma, sample_seed=s * 100 + 2)
+
+            for name, ctor in models.items():
+                set_seed(s)
+                acc = train_and_eval(ctor(), train_x, train_y, test_x, test_y, device, epochs=50)
+                sigma_res[name].append(acc)
+                per_seed_records.append({
+                    "sigma_distractor": sigma,
+                    "model": name,
+                    "seed": s,
+                    "test_accuracy": acc,
+                    "params": param_counts[name],
+                })
+
+        for name, accs in sigma_res.items():
+            mean_acc = float(np.mean(accs))
+            sd_acc = float(np.std(accs, ddof=1))
+            print(f"  {name:<22} ({param_counts[name]:,} params): {mean_acc:.2f}% ± {sd_acc:.2f}%")
+            summary_records.append({
+                "sigma_distractor": sigma,
+                "model": name,
+                "params": param_counts[name],
+                "accuracy_mean": mean_acc,
+                "accuracy_sd": sd_acc,
+                "seeds": accs,
+            })
+
     out_dir = "outputs/geometric_benchmark"
     os.makedirs(out_dir, exist_ok=True)
-    df = pd.DataFrame(records)
-    df.to_csv(os.path.join(out_dir, "geometric_advantage_5seeds.csv"), index=False)
+    pd.DataFrame(per_seed_records).to_csv(os.path.join(out_dir, "geometric_advantage_per_seed.csv"), index=False)
+    pd.DataFrame(summary_records).to_csv(os.path.join(out_dir, "geometric_advantage_5seeds.csv"), index=False)
     with open(os.path.join(out_dir, "geometric_advantage_summary.json"), "w") as f:
-        json.dump(records, f, indent=4)
-    print(f"\nResults successfully saved to {out_dir}/geometric_advantage_5seeds.csv")
+        json.dump({"param_counts": param_counts, "sigmas": sigmas, "seeds": seeds, "summary": summary_records}, f, indent=2)
+    print(f"\nSaved benchmark results to {out_dir}/")
+
 
 if __name__ == "__main__":
     run_benchmark()

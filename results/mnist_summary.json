@@ -1,0 +1,138 @@
+{
+  "protocol": "train_mnist.py: same models as CIFAR-10 (grey image repeated on 3 channels, 28x28), no augmentation, 10% validation split, SGD lr 0.1 cosine, wd 5e-4, clip 1.0, batch 128, 20 epochs, checkpoint_best on validation, evaluated once on the 10,000-image MNIST test set; mean +- SD (ddof=1) over 5 seeds",
+  "seeds": [
+    2026,
+    42,
+    123,
+    456,
+    789
+  ],
+  "experiments": {
+    "mnist_vanilla": {
+      "label": "Vanilla ResNet",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.69,
+        "42": 99.59,
+        "123": 99.64,
+        "456": 99.65,
+        "789": 99.64
+      },
+      "accuracy_mean": 99.642,
+      "accuracy_sd": 0.03563705936240922
+    },
+    "mnist_residual_adapter_parameter_matched": {
+      "label": "Param-matched Adapter",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.64,
+        "42": 99.71,
+        "123": 99.61,
+        "456": 99.64,
+        "789": 99.69
+      },
+      "accuracy_mean": 99.658,
+      "accuracy_sd": 0.040865633483402705
+    },
+    "mnist_senet": {
+      "label": "SE-Net",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.72,
+        "42": 99.69,
+        "123": 99.67,
+        "456": 99.69,
+        "789": 99.75
+      },
+      "accuracy_mean": 99.704,
+      "accuracy_sd": 0.03130495168499695
+    },
+    "mnist_canet": {
+      "label": "CA-Net",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.72,
+        "42": 99.61,
+        "123": 99.69,
+        "456": 99.62,
+        "789": 99.64
+      },
+      "accuracy_mean": 99.656,
+      "accuracy_sd": 0.04722287581246881
+    },
+    "mnist_ddl": {
+      "label": "DDL (r=1, G=1)",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.69,
+        "42": 99.67,
+        "123": 99.69,
+        "456": 99.64,
+        "789": 99.59
+      },
+      "accuracy_mean": 99.656,
+      "accuracy_sd": 0.04219004621945581
+    },
+    "mnist_rank_1": {
+      "label": "Rank-1 Grouped (r=1, G=4)",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.69,
+        "42": 99.72,
+        "123": 99.68,
+        "456": 99.69,
+        "789": 99.65
+      },
+      "accuracy_mean": 99.686,
+      "accuracy_sd": 0.025099800796019256
+    },
+    "mnist_beta_01": {
+      "label": "HRG-Delta (beta in [0,1])",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.71,
+        "42": 99.7,
+        "123": 99.69,
+        "456": 99.71,
+        "789": 99.59
+      },
+      "accuracy_mean": 99.67999999999999,
+      "accuracy_sd": 0.05099019513592467
+    },
+    "mnist_beta_02": {
+      "label": "HRG-Delta (beta in [0,2])",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.69,
+        "42": 99.75,
+        "123": 99.66,
+        "456": 99.7,
+        "789": 99.68
+      },
+      "accuracy_mean": 99.696,
+      "accuracy_sd": 0.03361547262794351
+    },
+    "mnist_beta_03": {
+      "label": "HRG-Delta (beta in [0,3])",
+      "n_seeds_found": 5,
+      "complete_5_seeds": true,
+      "per_seed_test_accuracy": {
+        "2026": 99.67,
+        "42": 99.68,
+        "123": 99.71,
+        "456": 99.7,
+        "789": 99.72
+      },
+      "accuracy_mean": 99.696,
+      "accuracy_sd": 0.020736441353324624
+    }
+  }
+}

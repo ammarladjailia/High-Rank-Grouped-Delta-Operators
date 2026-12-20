@@ -60,11 +60,8 @@ def generate_fig4():
 
     plt.tight_layout()
 
-    out_dirs = [
-        "Revision/Tex_Revision/figures",
-        "Review_Color/figures",
-        "tmp_unzip/Tex_Revision/figures"
-    ]
+    out_dirs = ["figures"]
+    os.makedirs("figures", exist_ok=True)
     for od in out_dirs:
         if os.path.exists(od):
             pdf_path = os.path.join(od, "fig4_ablation_rank.pdf")

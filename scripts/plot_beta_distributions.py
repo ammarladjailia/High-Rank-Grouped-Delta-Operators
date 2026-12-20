@@ -84,16 +84,9 @@ def main():
     plt.legend()
     plt.grid(True, alpha=0.3)
     
-    out_paths = [
-        "outputs/beta_distributions.png",
-        "Revision/Tex_Revision/figures/beta_distributions.png",
-        "Review_Color/figures/beta_distributions.png",
-        "tmp_unzip/Tex_Revision/figures/beta_distributions.png",
-    ]
-    for out_img in out_paths:
-        if os.path.exists(os.path.dirname(out_img)):
-            plt.savefig(out_img, dpi=300, bbox_inches="tight")
-            print(f"Figure saved to {out_img}")
+    out_img = "outputs/beta_distributions.png"
+    plt.savefig(out_img, dpi=300, bbox_inches="tight")
+    print(f"Figure saved to {out_img}")
 
 if __name__ == '__main__':
     main()

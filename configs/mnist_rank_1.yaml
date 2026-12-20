@@ -1,0 +1,16 @@
+base_config: cifar10_rank_1.yaml
+
+# Revision 3 MNIST run: same model as cifar10_rank_1, run with train_mnist.py
+experiment:
+  name: mnist_rank_1
+  output_dir: outputs/mnist_rank_1
+  seeds: [2026, 42, 123, 456, 789]
+
+dataset:
+  name: MNIST
+  root: data
+  image_size: 28
+  augmentation: none
+
+training:
+  epochs: 20

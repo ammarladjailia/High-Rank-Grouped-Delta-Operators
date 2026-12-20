@@ -1,0 +1,19 @@
+base_config: cifar10_base.yaml
+
+experiment:
+  name: cifar10_g8_r2
+  output_dir: outputs/cifar10_g8_r2
+  seeds:
+    - 2026
+    - 42
+    - 123
+    - 456
+    - 789
+
+model:
+  groups: 8
+  rank: 2
+  dynamic_q: true
+  dynamic_beta: true
+  beta_max: 2.0
+  value_map_type: grouped_conv

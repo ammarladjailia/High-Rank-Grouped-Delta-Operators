@@ -30,7 +30,7 @@ mpl.rcParams.update({
 })
 
 TARGET_DIRS = [
-    Path("./figures"),
+    Path(__file__).resolve().parents[1] / "outputs" / "figures_revision2",
 ]
 
 def save_fig_all(fig, rel_path):

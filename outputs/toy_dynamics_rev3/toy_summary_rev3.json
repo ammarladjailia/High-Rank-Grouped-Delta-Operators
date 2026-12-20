@@ -1,0 +1,64 @@
+{
+  "protocol": {
+    "d": 16,
+    "r": 4,
+    "K": 10,
+    "n_trials": 20,
+    "seed": 2026,
+    "noise": "eps_k ~ N(0, 1e-4 I_d) per step (experiment B only)"
+  },
+  "per_beta": {
+    "0.5": {
+      "theory_lambda": 0.5,
+      "abs_lambda_hat_mean": 0.5000000000000001,
+      "abs_lambda_hat_sd": 1.6457416839261087e-16,
+      "magnitude_method": "log-linear regression",
+      "r2_mean": 1.0,
+      "r2_min": 1.0,
+      "signed_lambda_hat_mean": 0.5,
+      "signed_lambda_hat_sd": 1.429514965199306e-16,
+      "signed_lambda_hat_noisy_mean": 0.4986526085883969,
+      "signed_lambda_hat_noisy_sd": 0.0070311612198100245,
+      "orth_norm_rel_drift_max_noisy": 0.02303922836624967
+    },
+    "1.0": {
+      "theory_lambda": 0.0,
+      "abs_lambda_hat_mean": 2.8704867934003353e-16,
+      "abs_lambda_hat_sd": 1.2466328533891534e-16,
+      "magnitude_method": "one-step ratio",
+      "r2_mean": null,
+      "r2_min": null,
+      "signed_lambda_hat_mean": -6.857846452952112e-17,
+      "signed_lambda_hat_sd": 2.2566386616168046e-16,
+      "signed_lambda_hat_noisy_mean": -0.0015134847185744094,
+      "signed_lambda_hat_noisy_sd": 0.006150939977258293,
+      "orth_norm_rel_drift_max_noisy": 0.020928198960307783
+    },
+    "1.5": {
+      "theory_lambda": -0.5,
+      "abs_lambda_hat_mean": 0.4999999999999999,
+      "abs_lambda_hat_sd": 3.464330309821789e-16,
+      "magnitude_method": "log-linear regression",
+      "r2_mean": 1.0,
+      "r2_min": 1.0,
+      "signed_lambda_hat_mean": -0.4999999999999999,
+      "signed_lambda_hat_sd": 3.554447978966673e-16,
+      "signed_lambda_hat_noisy_mean": -0.4998723274675584,
+      "signed_lambda_hat_noisy_sd": 0.004928644189016668,
+      "orth_norm_rel_drift_max_noisy": 0.02212150979813677
+    },
+    "2.0": {
+      "theory_lambda": -1.0,
+      "abs_lambda_hat_mean": 1.0,
+      "abs_lambda_hat_sd": 4.367240356731988e-16,
+      "magnitude_method": "log-linear regression",
+      "r2_mean": null,
+      "r2_min": null,
+      "signed_lambda_hat_mean": -1.0,
+      "signed_lambda_hat_sd": 4.277184491812393e-16,
+      "signed_lambda_hat_noisy_mean": -1.0002761336153112,
+      "signed_lambda_hat_noisy_sd": 0.0018489291426721048,
+      "orth_norm_rel_drift_max_noisy": 0.023862090925280622
+    }
+  }
+}

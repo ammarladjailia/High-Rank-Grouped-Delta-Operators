@@ -1,0 +1,16 @@
+base_config: cifar10_ddl.yaml
+
+# Revision 3 MNIST run: same model as cifar10_ddl, run with train_mnist.py
+experiment:
+  name: mnist_ddl
+  output_dir: outputs/mnist_ddl
+  seeds: [2026, 42, 123, 456, 789]
+
+dataset:
+  name: MNIST
+  root: data
+  image_size: 28
+  augmentation: none
+
+training:
+  epochs: 20

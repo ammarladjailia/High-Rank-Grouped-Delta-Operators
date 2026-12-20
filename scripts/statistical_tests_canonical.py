@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -98,7 +99,7 @@ def analyze_comparisons():
         r["p_unpaired_Holm"] = p_unpaired_holm[i]
         
     df = pd.DataFrame(records)
-    df.to_csv("/mnt/win/Ammar/Delta/new_Implementation/statistical_tests_cifar10_accuracy.csv", index=False)
+    df.to_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results", "statistical_tests_cifar10_accuracy.csv"), index=False)
     
     print("=== SUMMARY OF STATISTICAL TESTS ON TEST ACCURACY ===")
     print(df[["Comparison", "Mean_Diff", "CI95_Low", "CI95_High", "t_paired", "p_paired_raw", "p_paired_Holm"]].to_string())

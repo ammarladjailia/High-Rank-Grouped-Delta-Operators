@@ -1,0 +1,83 @@
+[
+  {
+    "label": "Vanilla ResNet",
+    "experiment": "cifar10_vanilla",
+    "params": 676682,
+    "params_k": 677,
+    "macs_m": 288.98,
+    "latency_b1_ms": 0.97,
+    "latency_b128_ms": 4.55
+  },
+  {
+    "label": "Param-matched Adapter",
+    "experiment": "cifar10_residual_adapter_parameter_matched",
+    "params": 941538,
+    "params_k": 942,
+    "macs_m": 435.22,
+    "latency_b1_ms": 1.95,
+    "latency_b128_ms": 9.44
+  },
+  {
+    "label": "SE-Net",
+    "experiment": "cifar10_senet",
+    "params": 681802,
+    "params_k": 682,
+    "macs_m": 289.18,
+    "latency_b1_ms": 1.61,
+    "latency_b128_ms": 4.91
+  },
+  {
+    "label": "CA-Net",
+    "experiment": "cifar10_canet",
+    "params": 686762,
+    "params_k": 687,
+    "macs_m": 289.66,
+    "latency_b1_ms": 2.58,
+    "latency_b128_ms": 6.36
+  },
+  {
+    "label": "DDL (r=1, G=1)",
+    "experiment": "cifar10_ddl",
+    "params": 1087822,
+    "params_k": 1088,
+    "macs_m": 441.4,
+    "latency_b1_ms": 4.48,
+    "latency_b128_ms": 21.01
+  },
+  {
+    "label": "Rank-1 Grouped (r=1, G=4)",
+    "experiment": "cifar10_rank_1",
+    "params": 812506,
+    "params_k": 813,
+    "macs_m": 328.15,
+    "latency_b1_ms": 4.99,
+    "latency_b128_ms": 70.25
+  },
+  {
+    "label": "HRG-Delta (r=4, G=4)",
+    "experiment": "cifar10_beta_02",
+    "params": 941194,
+    "params_k": 941,
+    "macs_m": 329.46,
+    "latency_b1_ms": 5.05,
+    "latency_b128_ms": 68.97
+  },
+  {
+    "label": "HRG-Delta (r=16, G=1)",
+    "experiment": "cifar10_g1_r16",
+    "params": 1713802,
+    "params_k": 1714,
+    "macs_m": 448.01,
+    "latency_b1_ms": 4.63,
+    "latency_b128_ms": 21.54
+  },
+  {
+    "label": "HRG-Delta (r=2, G=8)",
+    "experiment": "cifar10_g8_r2",
+    "params": 812426,
+    "params_k": 812,
+    "macs_m": 309.72,
+    "latency_b1_ms": 5.49,
+    "latency_b128_ms": 137.84
+  }
+]
