@@ -61,13 +61,14 @@ def make_fig_baseline_comparison(truth: dict) -> None:
     exps = truth["experiments"]
     specs = [
         ("cifar10_vanilla", "Vanilla\nResNet", "#9E9E9E"),
+        ("cifar10_residual_adapter_parameter_matched", "Param-matched\nAdapter", "#546E7A"),
         ("cifar10_senet", "SE-Net\n(Attn)", "#757575"),
         ("cifar10_canet", "CA-Net\n(Coord)", "#616161"),
-        ("cifar10_residual_adapter_parameter_matched", "Param-Matched\nAdapter", "#546E7A"),
-        ("cifar10_ddl", "DDL\n(G=1, r=1)", "#455A64"),
-        ("cifar10_rank_1", "Rank-1 Grouped\n(G=4, r=1)", "#0288D1"),
+        ("cifar10_ddl", "DDL\n(r=1, G=1)", "#455A64"),
+        ("cifar10_rank_1", "Rank-1 Grouped\n(r=1, G=4)", "#0288D1"),
         ("cifar10_beta_01", "HRG-Delta\n(β ∈ [0,1])", "#0072B2"),
-        ("cifar10_beta_02", "HRG-Delta\n(β ∈ [0,2], Ours)", "#D55E00"),
+        ("cifar10_beta_02", "HRG-Delta\n(β ∈ [0,2])", "#D55E00"),
+        ("cifar10_beta_03", "HRG-Delta\n(β ∈ [0,3])", "#CC79A7"),
     ]
     labels, accs, errs, colors = [], [], [], []
     for key, lbl, col in specs:
@@ -79,32 +80,30 @@ def make_fig_baseline_comparison(truth: dict) -> None:
         errs.append(rec["accuracy_sd"])
         colors.append(col)
 
-    fig, ax = plt.subplots(figsize=(7.2, 3.3))
+    fig, ax = plt.subplots(figsize=(7.6, 3.4))
     x = np.arange(len(labels))
-    bars = ax.bar(x, accs, yerr=errs, capsize=3.5, color=colors, edgecolor="black", linewidth=0.7, alpha=0.92, zorder=3)
+    bars = ax.bar(x, accs, yerr=errs, capsize=3.2, color=colors, edgecolor="black", linewidth=0.7, alpha=0.92, zorder=3)
     ax.set_ylabel("CIFAR-10 Test Accuracy (%)", fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=7.0)
-    ax.set_ylim(92.0, max(accs) + max(errs) + 0.45)
+    ax.set_xticklabels(labels, fontsize=6.6)
+    ax.set_ylim(92.0, max(a + e for a, e in zip(accs, errs)) + 0.42)
     ax.grid(True, axis="y", alpha=0.3, zorder=0)
 
-    best_acc = max(accs)
     for bar, acc, err in zip(bars, accs, errs):
-        is_best = abs(acc - best_acc) < 1e-9
         ax.text(
             bar.get_x() + bar.get_width() / 2.0,
             bar.get_height() + err + 0.05,
             f"{acc:.2f}%",
             ha="center",
             va="bottom",
-            fontsize=7.2,
-            fontweight="bold" if is_best else "normal",
-            color="#D55E00" if is_best else "black",
+            fontsize=6.8,
+            fontweight="normal",
+            color="black",
         )
 
     pm_acc = exps["cifar10_residual_adapter_parameter_matched"]["accuracy_mean"]
     ax.axhline(pm_acc, color="#546E7A", linestyle="--", linewidth=1.0, alpha=0.7, zorder=2,
-               label=f"Param-matched adapter ({pm_acc:.2f}%)")
+               label=f"Param-matched Adapter ({pm_acc:.2f}%)")
     ax.legend(loc="upper left", framealpha=0.9)
     fig.tight_layout()
     save_fig_all(fig, "fig3_baseline_comparison")
