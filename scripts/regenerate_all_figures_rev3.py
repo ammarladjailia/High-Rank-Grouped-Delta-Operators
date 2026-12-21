@@ -248,7 +248,7 @@ def make_fig5_groups_ablation(truth: dict) -> None:
     ax1.set_ylabel("Test Accuracy (%)")
     ax1.set_ylim(min(acc_r4) - 0.35, max(acc_r4) + 0.35)
     ax1.grid(True, alpha=0.3)
-    ax1.legend(loc="lower left", fontsize=7.0)
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2, fontsize=6.5, frameon=False)
 
     ax2.set_title(r"(b) Fixed Total Rank ($G \cdot r = 16$)", fontweight="bold", pad=8)
     bars = ax2.bar(np.arange(3), gr_accs, yerr=gr_errs, capsize=3.5, color=["#00897B", "#D55E00", "#7E57C2"], edgecolor="black", linewidth=0.7, width=0.45, zorder=3)
@@ -332,24 +332,37 @@ def make_fig8_beta_distributions(truth: dict) -> None:
     b02 = collect_real_beta_samples("cifar10_beta_02", device, testloader)
     b03 = collect_real_beta_samples("cifar10_beta_03", device, testloader)
 
-    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    fig, (ax, axr) = plt.subplots(2, 1, figsize=(6.4, 5.6))
+    domains = [(b01, 1.0, "#0072B2", 0.55, "Contractive: β ∈ [0,1]"),
+               (b02, 2.0, "#D55E00", 0.55, "Full stable: β ∈ [0,2]"),
+               (b03, 3.0, "#CC3311", 0.45, "Relaxed: β ∈ [0,3]")]
     bins = np.linspace(0.0, 3.0, 90)
-    ax.hist(b01, bins=bins, density=True, alpha=0.55, color="#0072B2",
-            label=f"Contractive: β ∈ [0,1] (mean = {b01.mean():.2f}, Pr(β>1) = {(b01 > 1.0).mean()*100:.1f}%)")
-    ax.hist(b02, bins=bins, density=True, alpha=0.55, color="#D55E00",
-            label=f"Full stable: β ∈ [0,2] (mean = {b02.mean():.2f}, Pr(β>1) = {(b02 > 1.0).mean()*100:.1f}%)")
-    ax.hist(b03, bins=bins, density=True, alpha=0.45, color="#CC3311",
-            label=f"Relaxed: β ∈ [0,3] (mean = {b03.mean():.2f}, Pr(β>1) = {(b03 > 1.0).mean()*100:.1f}%)")
-
-    ax.axvline(1.0, color="#D55E00", linestyle="--", linewidth=1.4, label="Over-relaxed boundary (β = 1.0)")
-    ax.axvline(2.0, color="#CC3311", linestyle=":", linewidth=1.4, label="Schur stability boundary (β = 2.0)")
-    ax.set_title("Empirical Gate (β) Distributions on CIFAR-10 Test Set (5 Seeds)", fontweight="bold", pad=10)
+    for vals, bmax, col, alp, lab in domains:
+        ax.hist(vals, bins=bins, density=True, alpha=alp, color=col,
+                label=f"{lab} (mean = {vals.mean():.2f}, Pr(β>1) = {(vals > 1.0).mean()*100:.1f}%)")
+    ax.axvline(1.0, color="#555555", linestyle="--", linewidth=1.2, label="Over-relaxed boundary (β = 1.0)")
+    ax.axvline(2.0, color="#000000", linestyle=":", linewidth=1.2, label="Schur stability boundary (β = 2.0)")
+    ax.set_title("(a) Gate values β", fontweight="bold", pad=6)
     ax.set_xlabel("Gate Value (β)", fontweight="bold")
     ax.set_ylabel("Density", fontweight="bold")
     ax.set_xlim(0.0, 3.0)
     ax.grid(True, alpha=0.3)
-    ax.legend(loc="upper right", framealpha=0.92, fontsize=6.8)
-    fig.tight_layout()
+
+    rbins = np.linspace(0.0, 1.0, 81)
+    for vals, bmax, col, alp, lab in domains:
+        axr.hist(vals / bmax, bins=rbins, density=True, alpha=alp, color=col)
+    axr.axvline(0.5, color="#555555", linestyle="-.", linewidth=1.2, label="Sigmoid midpoint (logit z = 0)")
+    axr.set_title(r"(b) Normalized gate values $\beta/\beta_{\max}$", fontweight="bold", pad=6)
+    axr.set_xlabel(r"$\beta/\beta_{\max}$ = sigmoid(z)", fontweight="bold")
+    axr.set_ylabel("Density", fontweight="bold")
+    axr.set_xlim(0.0, 1.0)
+    axr.grid(True, alpha=0.3)
+
+    handles, labels = ax.get_legend_handles_labels()
+    h2, l2 = axr.get_legend_handles_labels()
+    fig.legend(handles + h2, labels + l2, loc="lower center", ncol=2, fontsize=6.5, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    fig.suptitle("Empirical gate distributions on the CIFAR-10 test set (5 seeds)", fontweight="bold")
+    fig.tight_layout(rect=(0, 0.11, 1, 1))
     save_fig_all(fig, "beta_distributions")
     plt.close(fig)
 

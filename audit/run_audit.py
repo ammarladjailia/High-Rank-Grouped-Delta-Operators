@@ -189,15 +189,25 @@ def main():
     for tok in ["2.1, 7.8", "Gram-Schmidt", "94.15", "Nesterov", "stratified validation", "77.29", "checkpoint\\_diagnostic", "checkpoint\\_best", "Phase Transition", "run\\_25", "gradient\\_clip\\_norm", "consistent with its stronger over-relaxation", "comes from the per-group rank"]:
         check(tok not in tex, f"Withdrawn/incorrect statement '{tok}' absent")
 
+    # 10b. Corrections of 21/12/2026 (gate logits, r=8 seed 456 retrained, math/code consistency)
+    r8 = truth["experiments"]["cifar10_rank_8"]
+    check(f"{r8['mean_beta_mean']:.2f} \\pm {r8['mean_beta_sd']:.2f}" in tex, "r=8 mean gate matches canonical truth (retrained seed 456)")
+    check(f"8 & $93.75 \\pm 0.18$ & 1,113 & {r8['mean_beta_mean']:.2f}" in tex, "Table 8 r=8 row matches canonical truth")
+    check(r8["per_seed"]["456"]["mean_beta"] > 1.0, "r=8 seed 456 gate statistics come from a trained checkpoint")
+    for tok in ["near-projective", "projection boundary", "0.97 \\pm 0.21", "outlier seed", "flat or affine", "\\text{MLP}_\\theta", "trains equally well", "train equally well", "matches the parameter-matched adapter", "accounts for the accuracy gain", "within the residual branch"]:
+        check(tok not in tex, f"Corrected statement '{tok}' absent")
+    for tok in ["\\beta_{\\max}/2", "sigmoid midpoint", "stewart1977qr", "Use of AI tools", "[-0.10, 0.43]", "r=d.\\end{cases}"]:
+        check(tok in tex, f"Correction '{tok}' present")
+
     # 11. Response letter
     letter = Path(__file__).resolve().parent.parent / "Response_R3_Claude" / "review_response.tex"
     if letter.exists():
         L = letter.read_text(encoding="utf-8")
-        for tok in ["4.63", "5.05", "5.49", "4.76", "5.72", "2.6\\times", "complexity_idle_gpu.json", "monotonically", "complexity_canonical.json", "Table~13", "37-page", "36-page", "Appendix~A.2, Figure~8", "Section~6.3.3"]:
+        for tok in ["4.63", "5.05", "5.49", "4.76", "5.72", "2.6\\times", "complexity_idle_gpu.json", "monotonically", "complexity_canonical.json", "Table~13", "37-page", "35-page", "Appendix~A.2, Figure~8", "Section~6.3.3"]:
             check(tok not in L, f"Letter: stale token '{tok}' absent")
         check(re.search(r"(?<![\d.])5\.11(?!\d)", L) is None, "Letter: stale latency '5.11' absent")
         check(re.search(r"(?<!former )(?<!unsourced )Appendix~A\.3", L) is None, "Letter: current reference to 'Appendix~A.3' absent")
-        for tok in ["3.34 \\to 3.76 \\to 4.31", "1.12, 10.54", "5.30", "7.07", "19.2 \\pm 1.2", "35-page", "Provenance"]:
+        for tok in ["3.34 \\to 3.76 \\to 4.31", "1.12, 10.54", "5.30", "7.07", "19.2 \\pm 1.2", "36-page", "Provenance", "Final Consistency Checks", "1.06 \\pm 0.01"]:
             check(tok in L, f"Letter: '{tok}' present")
 
     for p in passes:

@@ -1,3 +1,8 @@
+"""SUPERSEDED - not used for any number of the manuscript.
+
+Earlier exploratory probe (globally pooled features, no standardization, seed 42 only).
+Table 10 was produced by scripts/recalc_representations.py.
+"""
 import os
 import sys
 import torch

@@ -16,7 +16,7 @@ from metrics.gating import GateCollector
 from metrics.spectral import active_spectral_proxy
 from metrics.representation import compute_representation_metrics, compute_noise_sensitivity
 
-def run_evaluation(config, seed, checkpoint_path, output_dir):
+def run_evaluation(config, seed, checkpoint_path, output_dir, verify_result=True, tol=0.05):
     set_seed(seed, config["experiment"]["deterministic"])
     
     transform_test = transforms.Compose([
@@ -76,9 +76,11 @@ def run_evaluation(config, seed, checkpoint_path, output_dir):
     model.to(device)
     
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    if 'model_state' in ckpt:
+    ckpt_epoch = ckpt.get('epoch') if isinstance(ckpt, dict) else None
+    ckpt_val_acc = ckpt.get('val_accuracy') if isinstance(ckpt, dict) else None
+    if isinstance(ckpt, dict) and 'model_state' in ckpt:
         model.load_state_dict(ckpt['model_state'], strict=True)
-    elif 'model' in ckpt:
+    elif isinstance(ckpt, dict) and 'model' in ckpt:
         model.load_state_dict(ckpt['model'], strict=True)
     else:
         model.load_state_dict(ckpt, strict=True)
@@ -107,7 +109,8 @@ def run_evaluation(config, seed, checkpoint_path, output_dir):
             correct += predicted.eq(targets).sum().item()
             
             # Gating collection
-            gate_collector.collect(model, config["experiment"]["name"], seed, checkpoint_path, "test", epoch=100)
+            eval_epoch = ckpt_epoch if ckpt_epoch is not None else -1
+            gate_collector.collect(model, config["experiment"]["name"], seed, checkpoint_path, "test", epoch=eval_epoch)
             
             # Spectral proxies
             layer_idx = 0
@@ -130,7 +133,19 @@ def run_evaluation(config, seed, checkpoint_path, output_dir):
                     noise_sensitivities.append(ns)
             
     acc = 100. * correct / total
-    
+
+    result_json_path = Path(checkpoint_path).parent / "result.json"
+    if verify_result and result_json_path.exists():
+        with open(result_json_path, "r") as f:
+            expected = json.load(f)
+        if "test_accuracy" in expected:
+            expected_acc = float(expected["test_accuracy"])
+            assert abs(acc - expected_acc) <= tol, (
+                f"Checkpoint mismatch for {checkpoint_path} (epoch={ckpt_epoch}): "
+                f"evaluated test_accuracy={acc:.2f}% vs result.json={expected_acc:.2f}% "
+                f"(diff={abs(acc - expected_acc):.2f} pp > tol={tol:.2f} pp)"
+            )
+
     os.makedirs(output_dir, exist_ok=True)
     
     # 1. gating statistics
@@ -175,7 +190,9 @@ def run_evaluation(config, seed, checkpoint_path, output_dir):
         "cuda_available": torch.cuda.is_available(),
         "gpu": gpu_info,
         "config": config,
-        "seed": seed
+        "seed": seed,
+        "checkpoint_epoch": ckpt_epoch,
+        "checkpoint_val_accuracy": ckpt_val_acc,
     }
     with open(os.path.join(output_dir, "evaluation_metadata.json"), 'w') as f:
         json.dump(metadata, f, indent=4)
@@ -186,7 +203,9 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--checkpoint", type=str, required=True)
     parser.add_argument("--output-dir", type=str, required=True)
+    parser.add_argument("--skip-result-check", action="store_true", help="Skip consistency assertion against result.json.")
+    parser.add_argument("--tol", type=float, default=0.05, help="Allowed tolerance (pp) vs result.json.")
     args = parser.parse_args()
     
     cfg = load_config(args.config)
-    run_evaluation(cfg, args.seed, args.checkpoint, args.output_dir)
+    run_evaluation(cfg, args.seed, args.checkpoint, args.output_dir, verify_result=not args.skip_result_check, tol=args.tol)

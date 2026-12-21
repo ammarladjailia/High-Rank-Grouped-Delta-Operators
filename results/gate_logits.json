@@ -1,0 +1,113 @@
+{
+ "beta_01": {
+  "beta_max": 1.0,
+  "layers": {
+   "0": {
+    "z_mean": 0.0561,
+    "z_std": 0.0949,
+    "abs_z_mean": 0.0682,
+    "bias_mean": 0.0303,
+    "abs_bias_max": 0.1612,
+    "weight_norm": 0.2961
+   },
+   "1": {
+    "z_mean": 0.0426,
+    "z_std": 0.1088,
+    "abs_z_mean": 0.0818,
+    "bias_mean": 0.022,
+    "abs_bias_max": 0.1662,
+    "weight_norm": 0.2901
+   },
+   "2": {
+    "z_mean": 0.1363,
+    "z_std": 0.0878,
+    "abs_z_mean": 0.1365,
+    "bias_mean": 0.1055,
+    "abs_bias_max": 0.2717,
+    "weight_norm": 0.3232
+   },
+   "3": {
+    "z_mean": 1.9099,
+    "z_std": 1.4489,
+    "abs_z_mean": 1.9552,
+    "bias_mean": 0.0744,
+    "abs_bias_max": 0.1612,
+    "weight_norm": 1.7122
+   }
+  }
+ },
+ "beta_02": {
+  "beta_max": 2.0,
+  "layers": {
+   "0": {
+    "z_mean": -0.007,
+    "z_std": 0.0666,
+    "abs_z_mean": 0.053,
+    "bias_mean": -0.0031,
+    "abs_bias_max": 0.1155,
+    "weight_norm": 0.1921
+   },
+   "1": {
+    "z_mean": -0.0316,
+    "z_std": 0.0626,
+    "abs_z_mean": 0.0622,
+    "bias_mean": -0.0167,
+    "abs_bias_max": 0.0738,
+    "weight_norm": 0.1889
+   },
+   "2": {
+    "z_mean": 0.0397,
+    "z_std": 0.0676,
+    "abs_z_mean": 0.0526,
+    "bias_mean": 0.0312,
+    "abs_bias_max": 0.1509,
+    "weight_norm": 0.2132
+   },
+   "3": {
+    "z_mean": 1.5285,
+    "z_std": 0.934,
+    "abs_z_mean": 1.5309,
+    "bias_mean": 0.2641,
+    "abs_bias_max": 0.4561,
+    "weight_norm": 2.6654
+   }
+  }
+ },
+ "beta_03": {
+  "beta_max": 3.0,
+  "layers": {
+   "0": {
+    "z_mean": -0.0754,
+    "z_std": 0.0713,
+    "abs_z_mean": 0.0951,
+    "bias_mean": -0.0422,
+    "abs_bias_max": 0.129,
+    "weight_norm": 0.2879
+   },
+   "1": {
+    "z_mean": -0.1138,
+    "z_std": 0.0457,
+    "abs_z_mean": 0.1143,
+    "bias_mean": -0.0585,
+    "abs_bias_max": 0.1035,
+    "weight_norm": 0.3133
+   },
+   "2": {
+    "z_mean": -0.0456,
+    "z_std": 0.0614,
+    "abs_z_mean": 0.0685,
+    "bias_mean": -0.0354,
+    "abs_bias_max": 0.0983,
+    "weight_norm": 0.2199
+   },
+   "3": {
+    "z_mean": 1.6435,
+    "z_std": 0.8643,
+    "abs_z_mean": 1.6435,
+    "bias_mean": 0.2735,
+    "abs_bias_max": 0.4132,
+    "weight_norm": 2.619
+   }
+  }
+ }
+}

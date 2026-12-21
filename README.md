@@ -6,7 +6,7 @@
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25460150-blue.svg)](https://doi.org/10.5281/zenodo.25460150)
 
 Official PyTorch implementation and empirical replication package for the research paper:  
-**"High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks"** (*Scientific Reports*, Springer Nature).
+**"High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks"**, manuscript submitted to *Scientific Reports* (Springer Nature) and currently under review.
 
 ---
 
@@ -111,7 +111,10 @@ $^3$ Department of Basic Sciences, General Administration of Preparatory Year, K
 │   ├── gate_exceedance_rev3.py             # Per-layer Pr(beta>1), Pr(beta>2) (Sections 6.3.2 & 6.4.4)
 │   ├── measure_baseline_complexity.py      # Earlier single-model profiler
 │   ├── measure_qr_conditioning.py          # kappa_2 of the basis generator (Section 6.6)
-│   ├── compute_linear_probe.py             # Linear probe and Fisher ratio (Table 10)
+│   ├── recalc_representations.py           # Linear probe and Fisher ratio, 5 seeds (Table 10)
+│   ├── compute_linear_probe.py             # SUPERSEDED earlier probe (pooled features, seed 42); not used
+│   ├── analyze_gate_logits.py              # Gate logits for beta_max in {1,2,3} (Section 6.3.2, Fig. 7b)
+│   ├── measure_qr_sigma_min.py             # sigma_min of the pre-QR generator (Assumption 4)
 │   ├── compare_groups_fixed_rank.py        # Fixed total rank comparison (Table 9, Fig 5)
 │   ├── statistical_tests_canonical.py      # Statistical tests with Holm-Bonferroni
 │   ├── run_rev3_trainings.sh               # Revision 3 CIFAR-10 training queue
@@ -301,11 +304,18 @@ python scripts/compare_groups_fixed_rank.py
 ```
 
 ### Feature Representations & Linear Probes (Table 10)
-Compute linear classification probe accuracy and Fisher discriminant ratios ($S_b / S_w$):
+Linear probe and Fisher discriminant ratio ($S_b / S_w$) of the last-stage features (128 x 16 x 16, before global pooling, flattened), with a standardized logistic-regression probe, over the five canonical seeds:
 ```bash
-python scripts/compute_linear_probe.py
+bash scripts/py312.sh scripts/recalc_representations.py   # writes the three representation_*.csv files to the current directory
 ```
+(`scripts/compute_linear_probe.py` is an earlier exploratory version with pooled features and a single seed; it was not used for the manuscript.)
 Per-seed values: `results/representation_diagnostics_per_seed.csv`; paired tests: `results/representation_paired_comparisons.csv`.
+
+### Gate Logits (Section 6.3.2, Figure 7b)
+The gates are $\beta = \beta_{\max}\,\sigma(z)$. This script records the logits $z$ of every delta layer for $\beta_{\max} \in \{1, 2, 3\}$ (five seeds, 1,000 test images). In Layers 0–2 they stay near zero, so that $\beta \approx \beta_{\max}/2$ whatever the bound; only the last layer learns larger gates:
+```bash
+bash scripts/py312.sh scripts/analyze_gate_logits.py    # -> results/gate_logits.json
+```
 
 ### QR Conditioning of the Basis Generator (Section 6.6)
 Measures $\kappa_2$ of the raw generator output before QR, on the validation-selected checkpoints of the five canonical runs and the full CIFAR-10 test set (800,000 matrices):
@@ -313,6 +323,7 @@ Measures $\kappa_2$ of the raw generator output before QR, on the validation-sel
 python scripts/measure_qr_conditioning.py
 ```
 Result: `results/qr_conditioning.json` ($\kappa_2 \in [1.12, 10.54]$, median 1.95).
+The smallest singular value of the same matrices (the margin of Assumption 4) is measured by `bash scripts/py312.sh scripts/measure_qr_sigma_min.py` -> `results/qr_sigma_min.json` ($\sigma_{\min} \ge 0.035$).
 
 ### Complexity, FLOPs & Inference Latency (Tables 5 & 11)
 Profile parameter counts, MACs, peak GPU memory, and inference latency:
@@ -359,10 +370,12 @@ python scripts/statistical_tests_canonical.py
 
 To enable verification without re-training all models across 5 seeds, the `results/` directory provides the audited evaluation records (it replaces the `replication_data/` folder of earlier versions):
 
-- **`canonical_truth.json`**, **`canonical_summary.csv`**: all CIFAR-10 runs, per seed and aggregated (accuracy, parameters, spectral proxy, gate statistics), with paired tests.
+- **`canonical_truth.json`**, **`canonical_summary.csv`**: all CIFAR-10 runs, per seed and aggregated (accuracy, parameters, spectral proxy, gate statistics), with paired tests. The checkpoint of `cifar10_rank_8/seed_456` had been overwritten by an interrupted run (test accuracy 46.5%, wrong gate statistics); this seed was retrained with the same configuration (test accuracy 93.61%, as reported) and `evaluate_checkpoint.py` now refuses a checkpoint whose test accuracy differs from its `result.json`.
 - **`representation_diagnostics_per_seed.csv`**, **`representation_diagnostics_statistics.csv`**, **`representation_paired_comparisons.csv`**, **`hrg_vs_parameter_matched_per_seed.csv`**: $S_w$, $S_b$, Fisher ratios and linear probe scores (Table 10).
 - **`complexity_final_no_diag.json`**, **`complexity_no_diag.json`**, **`complexity_no_diag_rerun.json`**, **`qr_share_no_diag.json`**: idle-GPU parameters, MACs, training-step times, peak memory, latencies without per-forward `.item()` syncs, and QR kernel shares (Tables 5 & 11, Appendix A.2).
 - **`complexity_idle_gpu.json`**, **`complexity_canonical.json/.csv`**: earlier complexity logs kept for reference.
+- **`gate_logits.json`**: per-layer gate logits $z$ ($\beta=\beta_{\max}\sigma(z)$) for $\beta_{\max}\in\{1,2,3\}$ (Section 6.3.2).
+- **`qr_sigma_min.json`**: smallest singular value of the pre-QR generator outputs (Assumption 4).
 - **`gate_exceedance_rev3.json`**: per-layer $\Pr(\beta>1)$, $\Pr(\beta>2)$, and min/max gate values for $\beta\in[0,2]$ and $\beta\in[0,3]$ (Sections 6.3.2 & 6.4.4).
 - **`mnist_summary.json/.csv`**: MNIST column of Table 5.
 - **`qr_conditioning.json`**: QR conditioning (Section 6.6).
@@ -375,11 +388,11 @@ To enable verification without re-training all models across 5 seeds, the `resul
 If you find this code or our methodology useful in your research, please cite:
 
 ```bibtex
-@article{ladjailia2026highrank,
+@misc{ladjailia2026highrank,
   title={High-Rank Grouped Delta Operators for Structured Subspace Parameterization and Spectral Analysis in Residual Networks},
   author={Ladjailia, Ammar and Bouzid, Aida and Zarzour, Hafed and Gulzar, Yonis and Alkanan, Mohannad and Ali, Musrrat},
-  journal={Scientific Reports},
-  publisher={Springer Nature},
+  note={Manuscript under review at Scientific Reports},
+  publisher={Zenodo},
   year={2026},
   doi={10.5281/zenodo.25460150},
   url={https://github.com/ammarladjailia/High-Rank-Grouped-Delta-Operators}
