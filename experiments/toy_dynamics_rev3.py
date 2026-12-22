@@ -14,7 +14,7 @@ Protocol (exactly what the manuscript describes):
     orthogonal norm, and the signed estimator on the perturbed active coordinates.
 
 Usage: python experiments/toy_dynamics_rev3.py --output-dir outputs/toy_dynamics_rev3 \
-           --fig-dir Revision3/Article_Rev3_Claude/figures/generated
+           --fig-dir Revision3/Article_Rev3/figures/generated
 """
 import argparse
 import json

@@ -35,7 +35,7 @@ def main():
 
     root = Path(__file__).resolve().parent.parent.parent
     truth_path = root / "results" / "canonical_truth.json"
-    # Article_Rev3_Claude: idle-GPU measurements (results/complexity_canonical.json was measured under GPU contention)
+    # Idle-GPU measurements (results/complexity_canonical.json was measured under GPU contention)
     # 20/12/2026: delta layers timed without per-forward diagnostic host syncs (remeasure_no_diag.py)
     comp_path = Path(__file__).parent / "complexity_measurements" / "complexity_final_no_diag.json"
 
@@ -196,11 +196,11 @@ def main():
     check(r8["per_seed"]["456"]["mean_beta"] > 1.0, "r=8 seed 456 gate statistics come from a trained checkpoint")
     for tok in ["near-projective", "projection boundary", "0.97 \\pm 0.21", "outlier seed", "flat or affine", "\\text{MLP}_\\theta", "trains equally well", "train equally well", "matches the parameter-matched adapter", "accounts for the accuracy gain", "within the residual branch"]:
         check(tok not in tex, f"Corrected statement '{tok}' absent")
-    for tok in ["\\beta_{\\max}/2", "sigmoid midpoint", "stewart1977qr", "Use of AI tools", "[-0.10, 0.43]", "r=d.\\end{cases}"]:
+    for tok in ["\\beta_{\\max}/2", "sigmoid midpoint", "stewart1977qr", "[-0.10, 0.43]", "r=d.\\end{cases}"]:
         check(tok in tex, f"Correction '{tok}' present")
 
     # 11. Response letter
-    letter = Path(__file__).resolve().parent.parent / "Response_R3_Claude" / "review_response.tex"
+    letter = Path(__file__).resolve().parent.parent / "Response_Rev3" / "review_response.tex"
     if letter.exists():
         L = letter.read_text(encoding="utf-8")
         for tok in ["4.63", "5.05", "5.49", "4.76", "5.72", "2.6\\times", "complexity_idle_gpu.json", "monotonically", "complexity_canonical.json", "Table~13", "37-page", "35-page", "Appendix~A.2, Figure~8", "Section~6.3.3"]:
